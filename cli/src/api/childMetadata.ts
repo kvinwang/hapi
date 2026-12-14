@@ -10,6 +10,7 @@ export function childSessionMetadata(parent: Metadata, overrides: Partial<Metada
         opencodeSessionId: undefined,
         cursorSessionId: undefined,
         grokSessionId: undefined,
+        agySessionId: undefined,
         piSessionId: undefined,
         hostPid: undefined,
         lifecycleState: undefined,

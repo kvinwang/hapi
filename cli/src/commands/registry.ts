@@ -8,6 +8,7 @@ import { runnerCommand } from './runner'
 import { doctorCommand } from './doctor'
 import { geminiCommand } from './gemini'
 import { grokCommand } from './grok'
+import { agyCommand } from './agy'
 import { opencodeCommand } from './opencode'
 import { piCommand } from './pi'
 import { helpCommand, unknownCommand } from './help'
@@ -34,6 +35,7 @@ const COMMANDS: CommandDefinition[] = [
     cursorCommand,
     geminiCommand,
     grokCommand,
+    agyCommand,
     opencodeCommand,
     piCommand,
     mcpCommand,

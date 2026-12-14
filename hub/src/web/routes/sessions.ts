@@ -105,7 +105,7 @@ const convertSessionSchema = z.object({
 })
 
 const switchAgentSchema = z.object({
-    targetAgent: z.enum(['claude', 'codex', 'cursor', 'gemini', 'grok', 'opencode', 'pi']),
+    targetAgent: z.enum(['claude', 'codex', 'cursor', 'gemini', 'grok', 'agy', 'opencode', 'pi']),
     /** Start the incoming agent with a blank transcript instead of resuming its own. */
     resetContext: z.boolean().optional(),
     injectCatchUpPrompt: z.boolean().optional(),

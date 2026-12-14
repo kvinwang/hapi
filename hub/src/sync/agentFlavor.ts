@@ -13,10 +13,11 @@ export const AGENT_SESSION_ID_FIELDS: Record<AgentFlavor, keyof Metadata & strin
     opencode: 'opencodeSessionId',
     cursor: 'cursorSessionId',
     grok: 'grokSessionId',
+    agy: 'agySessionId',
     pi: 'piSessionId'
 }
 
-export const AGENT_FLAVORS: AgentFlavor[] = ['claude', 'codex', 'cursor', 'gemini', 'grok', 'opencode', 'pi']
+export const AGENT_FLAVORS: AgentFlavor[] = ['claude', 'codex', 'cursor', 'gemini', 'grok', 'agy', 'opencode', 'pi']
 
 export function normalizeAgentFlavor(flavor: string | null | undefined): AgentFlavor {
     return AGENT_FLAVORS.includes(flavor as AgentFlavor) ? flavor as AgentFlavor : 'claude'

@@ -8,7 +8,7 @@ import { GrokDisplay } from '@/ui/ink/GrokDisplay';
 import type { GrokSession } from './session';
 import type { PermissionMode } from './types';
 import { createGrokBackend } from './utils/grokBackend';
-import { GrokPermissionHandler } from './utils/permissionHandler';
+import { AcpPermissionHandler } from '@/agent/acpPermissionHandler';
 import { resolveGrokRuntimeConfig } from './utils/config';
 
 class GrokRemoteLauncher extends RemoteLauncherBase {
@@ -16,7 +16,7 @@ class GrokRemoteLauncher extends RemoteLauncherBase {
     private readonly initialModel?: string;
     private readonly forkFromSessionId?: string;
     private backend: ReturnType<typeof createGrokBackend> | null = null;
-    private permissionHandler: GrokPermissionHandler | null = null;
+    private permissionHandler: AcpPermissionHandler | null = null;
     private happyServer: { stop: () => void } | null = null;
     private abortController = new AbortController();
     private displayModel: string | null = null;
@@ -120,10 +120,11 @@ class GrokRemoteLauncher extends RemoteLauncherBase {
         }
         this.syncModelCatalogToMetadata(backend, backend.getCurrentModelId() ?? runtimeConfig.model);
 
-        this.permissionHandler = new GrokPermissionHandler(
+        this.permissionHandler = new AcpPermissionHandler(
             session.client,
             backend,
-            () => session.getPermissionMode() as PermissionMode | undefined
+            () => session.getPermissionMode() as PermissionMode | undefined,
+            'Grok'
         );
         this.applyDisplayMode(
             session.getPermissionMode() as PermissionMode,

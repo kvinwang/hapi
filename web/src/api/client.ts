@@ -623,7 +623,7 @@ export class ApiClient {
     async spawnSession(
         machineId: string,
         directory: string,
-        agent?: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'opencode' | 'pi',
+        agent?: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'agy' | 'opencode' | 'pi',
         model?: string,
         yolo?: boolean,
         sessionType?: 'simple' | 'worktree',

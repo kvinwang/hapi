@@ -1,6 +1,6 @@
 # hapi CLI
 
-Run Claude Code, Codex, Cursor Agent, Gemini, Grok Build, OpenCode, or Pi sessions from your terminal and control them remotely through the hapi hub.
+Run Claude Code, Codex, Cursor Agent, Gemini, Grok Build, Antigravity, OpenCode, or Pi sessions from your terminal and control them remotely through the hapi hub.
 
 ## What it does
 
@@ -9,6 +9,7 @@ Run Claude Code, Codex, Cursor Agent, Gemini, Grok Build, OpenCode, or Pi sessio
 - Starts Cursor Agent mode for Cursor CLI sessions.
 - Starts Gemini mode via ACP (Anthropic Code Plugins).
 - Starts Grok Build mode via ACP (`grok agent stdio`).
+- Starts Antigravity mode via ACP (`agy acp`).
 - Starts OpenCode mode via ACP and its plugin hook system.
 - Provides an MCP stdio bridge for external tools.
 - Manages a background runner for long-running sessions.
@@ -35,6 +36,8 @@ Run Claude Code, Codex, Cursor Agent, Gemini, Grok Build, OpenCode, or Pi sessio
   Note: Gemini runs in remote mode only; it waits for messages from the hub UI/Telegram.
 - `hapi grok` - Start Grok Build mode via ACP. See `src/grok/runGrok.ts`.
   Supports local TUI and remote ACP (`grok agent stdio`), `--model`, `--resume`, `--yolo` (maps to `bypassPermissions`).
+- `hapi agy` - Start Antigravity mode via ACP. See `src/agy/runAgy.ts`.
+  Supports local TUI and remote ACP (`agy acp`), `--model`, `--resume`, `--permission-mode`, `--yolo`.
 - `hapi opencode` - Start OpenCode mode via ACP. See `src/opencode/runOpencode.ts`.
   Note: OpenCode supports local and remote modes; local mode streams via OpenCode plugins.
 - `hapi pi` - Start Pi in RPC-backed remote mode. Supports `--model provider/model`,
@@ -125,6 +128,7 @@ Data is stored in `~/.hapi/` (or `$HAPI_HOME`):
 - Claude CLI installed and logged in (`claude` on PATH).
 - Cursor Agent CLI installed (`agent` on PATH) for `hapi cursor`. Install: `curl https://cursor.com/install -fsS | bash` (macOS/Linux), `irm 'https://cursor.com/install?win32=true' | iex` (Windows).
 - Grok Build CLI installed (`grok` on PATH) for `hapi grok`. Authenticate via `grok login` or `XAI_API_KEY`.
+- Antigravity CLI installed (`agy` on PATH) for `hapi agy`. Sign in by running `agy` once.
 - OpenCode CLI installed (`opencode` on PATH).
 - Pi CLI 0.86.1 or newer installed (`pi` on PATH).
 - Bun for building from source.
@@ -153,6 +157,7 @@ bun run build:single-exe
 - `src/cursor/` - Cursor Agent integration.
 - `src/agent/` - Multi-agent support (Gemini via ACP).
 - `src/grok/` - Grok Build ACP integration.
+- `src/agy/` - Antigravity ACP integration.
 - `src/opencode/` - OpenCode ACP + hook integration.
 - `src/runner/` - Background service.
 - `src/commands/` - CLI command handlers.

@@ -7,7 +7,7 @@ export interface SpawnSessionOptions {
     replaceSessionId?: string
     resumeSessionId?: string
     approvedNewDirectoryCreation?: boolean
-    agent?: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'opencode' | 'pi'
+    agent?: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'agy' | 'opencode' | 'pi'
     model?: string
     yolo?: boolean
     token?: string

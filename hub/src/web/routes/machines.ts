@@ -9,7 +9,7 @@ import { credentialProtocolFor, isSessionCredentialAgent, type CredentialConfig 
 
 const spawnBodySchema = z.object({
     directory: z.string().min(1),
-    agent: z.enum(['claude', 'codex', 'cursor', 'gemini', 'grok', 'opencode', 'pi']).optional(),
+    agent: z.enum(['claude', 'codex', 'cursor', 'gemini', 'grok', 'agy', 'opencode', 'pi']).optional(),
     model: z.string().optional(),
     yolo: z.boolean().optional(),
     sessionType: z.enum(['simple', 'worktree']).optional(),

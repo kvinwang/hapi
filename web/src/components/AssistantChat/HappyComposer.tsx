@@ -5,7 +5,7 @@ import {
     getEffortModesForFlavor,
     getModelModeLabel,
     getPermissionModeOptionsForFlavor,
-    GROK_MODEL_MODES,
+    getModelModesForFlavor,
     MODEL_MODES,
     normalizeDetectedClaudeModelMode,
     type EffortMode,
@@ -150,11 +150,11 @@ export function HappyComposer(props: {
     const modelMode = rawModelMode ?? 'default'
     const effortMode = rawEffortMode ?? 'default'
 
-    // Model options: Claude uses account-detected list; Grok prefers ACP catalog then static list;
+    // Model options: Claude uses account-detected list; Grok/Agy prefer ACP catalog then static list;
     // Codex prefers its live app-server catalog, then machine discovery, then static fallback.
     const modelModeOptions = useMemo<{ mode: ModelMode; label: string; description?: string }[]>(() => {
         let options: { mode: ModelMode; label: string; description?: string }[]
-        if (isGrokFlavor(agentFlavor)) {
+        if (isGrokFlavor(agentFlavor) || agentFlavor === 'agy') {
             if (agentModelCatalog && agentModelCatalog.length > 0) {
                 options = [
                     { mode: 'auto', label: GROK_MODEL_LABELS.auto ?? 'Auto' },
@@ -165,7 +165,7 @@ export function HappyComposer(props: {
                     }))
                 ]
             } else {
-                options = GROK_MODEL_MODES.map((mode) => ({
+                options = getModelModesForFlavor(agentFlavor).map((mode) => ({
                     mode,
                     label: GROK_MODEL_LABELS[mode] ?? getModelModeLabel(mode)
                 }))

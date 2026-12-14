@@ -8,6 +8,7 @@ interface GrokDisplayProps {
     logPath?: string;
     onExit?: () => void;
     onSwitchToLocal?: () => void;
+    title?: string;
 }
 
 function extractTag(messages: BufferedMessage[], tag: 'MODEL' | 'MODE'): string | null {
@@ -32,7 +33,8 @@ export const GrokDisplay: React.FC<GrokDisplayProps> = ({
     messageBuffer,
     logPath,
     onExit,
-    onSwitchToLocal
+    onSwitchToLocal,
+    title = 'Grok Build'
 }) => {
     const [messages, setMessages] = useState<BufferedMessage[]>([]);
     const [model, setModel] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export const GrokDisplay: React.FC<GrokDisplayProps> = ({
                 overflow="hidden"
             >
                 <Box flexDirection="column" marginBottom={1}>
-                    <Text color="gray" bold>Grok Build Agent Messages</Text>
+                    <Text color="gray" bold>{title} Agent Messages</Text>
                     <Text color="gray" dimColor>{'-'.repeat(Math.min(terminalWidth - 4, 60))}</Text>
                 </Box>
 
@@ -166,7 +168,7 @@ export const GrokDisplay: React.FC<GrokDisplayProps> = ({
                         </Text>
                     ) : (
                         <Text color="green" bold>
-                            Grok running {onSwitchToLocal ? '(Space to switch to local, Ctrl-C to exit)' : '(Ctrl-C to exit)'}
+                            {title} running {onSwitchToLocal ? '(Space to switch to local, Ctrl-C to exit)' : '(Ctrl-C to exit)'}
                         </Text>
                     )}
                     {(model || permissionMode) && (

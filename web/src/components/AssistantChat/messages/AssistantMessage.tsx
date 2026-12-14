@@ -46,6 +46,7 @@ const TOOL_COMPONENTS = {
 
 function formatAgentLabel(flavor: string): string {
     if (flavor === 'opencode') return 'OpenCode'
+    if (flavor === 'agy') return 'Antigravity'
     return flavor.charAt(0).toUpperCase() + flavor.slice(1)
 }
 

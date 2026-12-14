@@ -1,6 +1,6 @@
 import type { ApiSessionClient } from '@/api/apiSession';
 import type { AgentBackend, PermissionRequest, PermissionResponse } from '@/agent/types';
-import type { GrokPermissionMode } from '@hapi/protocol/types';
+import type { PermissionMode } from '@hapi/protocol/types';
 import { deriveToolName } from '@/agent/utils';
 import { logger } from '@/ui/logger';
 import {
@@ -53,13 +53,14 @@ function mapDecisionToOutcome(request: PermissionRequest, decision: PermissionRe
     return optionId ? { outcome: 'selected', optionId } : { outcome: 'cancelled' };
 }
 
-export class GrokPermissionHandler extends BasePermissionHandler<PermissionResponseMessage, void> {
+export class AcpPermissionHandler extends BasePermissionHandler<PermissionResponseMessage, void> {
     private readonly pendingBackendRequests = new Map<string, PermissionRequest>();
 
     constructor(
         session: ApiSessionClient,
         private readonly backend: AgentBackend,
-        private readonly getPermissionMode: () => GrokPermissionMode | undefined
+        private readonly getPermissionMode: () => PermissionMode | undefined,
+        private readonly logTag: string
     ) {
         super(session);
         this.backend.onPermissionRequest((request) => this.handlePermissionRequest(request));
@@ -86,7 +87,7 @@ export class GrokPermissionHandler extends BasePermissionHandler<PermissionRespo
             reject: () => {}
         });
 
-        logger.debug(`[Grok] Permission request queued for ${toolName} (${request.id})`);
+        logger.debug(`[${this.logTag}] Permission request queued for ${toolName} (${request.id})`);
     }
 
     private async autoApprove(
@@ -113,7 +114,7 @@ export class GrokPermissionHandler extends BasePermissionHandler<PermissionRespo
             }
         }));
 
-        logger.debug(`[Grok] Auto-approved ${toolName} (${request.id}) mode=${decision}`);
+        logger.debug(`[${this.logTag}] Auto-approved ${toolName} (${request.id}) mode=${decision}`);
     }
 
     protected async handlePermissionResponse(
@@ -124,7 +125,7 @@ export class GrokPermissionHandler extends BasePermissionHandler<PermissionRespo
         if (pendingRequest) {
             this.pendingBackendRequests.delete(response.id);
         } else {
-            logger.debug('[Grok] Permission response missing backend request', response.id);
+            logger.debug(`[${this.logTag}] Permission response missing backend request`, response.id);
         }
 
         const decision = response.decision ?? (response.approved ? 'approved' : 'denied');
@@ -140,7 +141,7 @@ export class GrokPermissionHandler extends BasePermissionHandler<PermissionRespo
 
         pending.resolve();
 
-        logger.debug(`[Grok] Permission ${response.approved ? 'approved' : 'denied'} for ${pending.toolName}`);
+        logger.debug(`[${this.logTag}] Permission ${response.approved ? 'approved' : 'denied'} for ${pending.toolName}`);
 
         return {
             status: response.approved ? 'approved' : 'denied',
@@ -150,7 +151,7 @@ export class GrokPermissionHandler extends BasePermissionHandler<PermissionRespo
     }
 
     protected handleMissingPendingResponse(response: PermissionResponseMessage): void {
-        logger.debug('[Grok] Permission response received for unknown request', response.id);
+        logger.debug(`[${this.logTag}] Permission response received for unknown request`, response.id);
     }
 
     async cancelAll(reason: string): Promise<void> {

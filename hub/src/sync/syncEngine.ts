@@ -578,7 +578,7 @@ export class SyncEngine {
     async spawnSession(
         machineId: string,
         directory: string,
-        agent: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'opencode' | 'pi' = 'claude',
+        agent: 'claude' | 'codex' | 'cursor' | 'gemini' | 'grok' | 'agy' | 'opencode' | 'pi' = 'claude',
         model?: string,
         yolo?: boolean,
         sessionType?: 'simple' | 'worktree',
@@ -792,7 +792,7 @@ export class SyncEngine {
             return { type: 'error', message: 'No machine online', code: 'no_machine_online' }
         }
 
-        const flavor = metadata.flavor === 'codex' || metadata.flavor === 'gemini' || metadata.flavor === 'opencode' || metadata.flavor === 'cursor' || metadata.flavor === 'grok' || metadata.flavor === 'pi'
+        const flavor = metadata.flavor === 'codex' || metadata.flavor === 'gemini' || metadata.flavor === 'opencode' || metadata.flavor === 'cursor' || metadata.flavor === 'grok' || metadata.flavor === 'agy' || metadata.flavor === 'pi'
             ? metadata.flavor
             : 'claude' as const
 

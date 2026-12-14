@@ -26,6 +26,14 @@ describe('extractAcpUsage', () => {
         })
     })
 
+    it('parses standard ACP result usage, preferring usage_update context occupancy', () => {
+        const usage = extractAcpUsage({
+            stopReason: 'end_turn',
+            usage: { inputTokens: 11854, outputTokens: 106, cachedReadTokens: 7647, totalTokens: 19607 }
+        }, 9836)
+        expect(usage).toMatchObject({ inputTokens: 9836, outputTokens: 106, totalTokens: 9836 })
+    })
+
     it('returns undefined without token fields', () => {
         expect(extractAcpUsage({ stopReason: 'end_turn' })).toBeUndefined()
     })

@@ -16,7 +16,7 @@ import type { ApiClient } from '@/api/client'
 import type { Credential } from '@/types/api'
 import type { SwitchAgentOptions } from '@/hooks/mutations/useSessionActions'
 
-const AGENTS: AgentType[] = ['claude', 'codex', 'cursor', 'gemini', 'grok', 'opencode', 'pi']
+const AGENTS: AgentType[] = ['claude', 'codex', 'cursor', 'gemini', 'grok', 'agy', 'opencode', 'pi']
 
 function Toggle(props: {
     checked: boolean

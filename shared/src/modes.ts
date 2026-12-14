@@ -17,6 +17,10 @@ export type CursorPermissionMode = typeof CURSOR_PERMISSION_MODES[number]
 export const GROK_PERMISSION_MODES = ['default', 'acceptEdits', 'bypassPermissions', 'plan'] as const
 export type GrokPermissionMode = typeof GROK_PERMISSION_MODES[number]
 
+/** Antigravity CLI permission modes (mapped to `agy` ACP modes / `--dangerously-skip-permissions`). */
+export const AGY_PERMISSION_MODES = ['default', 'acceptEdits', 'bypassPermissions', 'plan'] as const
+export type AgyPermissionMode = typeof AGY_PERMISSION_MODES[number]
+
 export const PI_PERMISSION_MODES = ['default', 'read-only', 'yolo'] as const
 export type PiPermissionMode = typeof PI_PERMISSION_MODES[number]
 
@@ -45,7 +49,7 @@ export type KnownModelMode = typeof MODEL_MODES[number]
  */
 export type ModelMode = string
 
-export type AgentFlavor = 'claude' | 'codex' | 'gemini' | 'opencode' | 'cursor' | 'grok' | 'pi'
+export type AgentFlavor = 'claude' | 'codex' | 'gemini' | 'opencode' | 'cursor' | 'grok' | 'agy' | 'pi'
 
 export const PERMISSION_MODE_LABELS: Record<PermissionMode, string> = {
     default: 'Default',
@@ -125,6 +129,9 @@ export function getPermissionModesForFlavor(flavor?: string | null): readonly Pe
     }
     if (flavor === 'grok') {
         return GROK_PERMISSION_MODES
+    }
+    if (flavor === 'agy') {
+        return AGY_PERMISSION_MODES
     }
     if (flavor === 'pi') {
         return PI_PERMISSION_MODES
@@ -207,6 +214,9 @@ export function getModelModesForFlavor(flavor?: string | null): readonly ModelMo
     if (flavor === 'codex') {
         return CODEX_MODEL_MODES
     }
+    if (flavor === 'agy') {
+        return ['auto']
+    }
     if (flavor === 'gemini' || flavor === 'opencode' || flavor === 'cursor' || flavor === 'pi') {
         return []
     }
@@ -214,8 +224,8 @@ export function getModelModesForFlavor(flavor?: string | null): readonly ModelMo
 }
 
 export function isModelModeAllowedForFlavor(mode: ModelMode, flavor?: string | null): boolean {
-    // Claude, Grok, Codex accept any non-empty model alias/id.
-    if (flavor === 'claude' || flavor === 'grok' || flavor === 'codex' || flavor === 'pi' || !flavor) {
+    // Claude, Grok, Agy, Codex accept any non-empty model alias/id.
+    if (flavor === 'claude' || flavor === 'grok' || flavor === 'agy' || flavor === 'codex' || flavor === 'pi' || !flavor) {
         return typeof mode === 'string' && mode.length > 0
     }
     if (getModelModesForFlavor(flavor).length === 0) {

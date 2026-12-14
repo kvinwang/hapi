@@ -442,20 +442,7 @@ export async function startRunner({ supervised = false }: { supervised?: boolean
         const claudeFullForkFromId = agent === 'claude' && options.forkSourceSessionId && !options.forkAtTimestamp
           ? options.forkSourceSessionId
           : undefined;
-        const agentCommand = agent === 'codex'
-          ? 'codex'
-          : agent === 'cursor'
-            ? 'cursor'
-            : agent === 'gemini'
-              ? 'gemini'
-              : agent === 'grok'
-                ? 'grok'
-                : agent === 'opencode'
-                  ? 'opencode'
-                  : agent === 'pi'
-                    ? 'pi'
-                    : 'claude';
-        const args = [agentCommand];
+        const args: string[] = [agent];
         if (agent === 'codex' && options.forkSourceSessionId && options.forkAtTimestamp) {
             args.push('--fork-from', options.forkSourceSessionId, '--fork-at', options.forkAtTimestamp);
         } else if (claudeFullForkFromId) {

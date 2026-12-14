@@ -614,6 +614,7 @@ export class SessionCache {
             opencodeSessionId: undefined,
             cursorSessionId: undefined,
             grokSessionId: undefined,
+            agySessionId: undefined,
             hostPid: undefined,
             lifecycleState: undefined,
             lifecycleStateSince: undefined,
@@ -803,7 +804,7 @@ export class SessionCache {
     }
 
     private normalizeFlavor(flavor: string | null | undefined): AgentFlavor {
-        if (flavor === 'codex' || flavor === 'gemini' || flavor === 'opencode' || flavor === 'cursor' || flavor === 'grok' || flavor === 'pi') {
+        if (flavor === 'codex' || flavor === 'gemini' || flavor === 'opencode' || flavor === 'cursor' || flavor === 'grok' || flavor === 'agy' || flavor === 'pi') {
             return flavor
         }
         return 'claude'

@@ -22,6 +22,9 @@ export class AcpSdkBackend implements AgentBackend {
     private lastSessionUpdateAt = 0;
     private lastModelCatalog: AgentModelInfo[] = [];
     private lastCurrentModelId: string | null = null;
+    /** Latest ACP `usage_update`: context tokens in use and window size. */
+    private lastContextUsed: number | null = null;
+    private lastContextSize: number | null = null;
 
     /** Retry configuration for ACP initialization */
     private static readonly INIT_RETRY_OPTIONS = {
@@ -45,6 +48,8 @@ export class AcpSdkBackend implements AgentBackend {
          * - omit: skip authenticate (Gemini/OpenCode style)
          */
         authMethodId?: string | 'auto';
+        /** `_meta` for session/new|load; defaults to Grok-style `rules` / `systemPromptOverride`. */
+        buildSessionMeta?: (config: AgentSessionConfig) => Record<string, unknown>;
     }) {}
 
     async initialize(): Promise<void> {
@@ -120,10 +125,8 @@ export class AcpSdkBackend implements AgentBackend {
 
     getContextWindowTokens(modelId?: string | null): number | undefined {
         const id = modelId ?? this.lastCurrentModelId;
-        if (!id) {
-            return undefined;
-        }
-        return this.lastModelCatalog.find((entry) => entry.id === id)?.contextWindowTokens;
+        const fromCatalog = id ? this.lastModelCatalog.find((entry) => entry.id === id)?.contextWindowTokens : undefined;
+        return fromCatalog ?? this.lastContextSize ?? undefined;
     }
 
     private resolveAuthMethodId(initializeResponse: Record<string, unknown>): string | null {
@@ -157,14 +160,7 @@ export class AcpSdkBackend implements AgentBackend {
             mcpServers: config.mcpServers,
             ...extra
         };
-        // Grok (and compatible agents): optional system prompt fields live under `_meta`.
-        const meta: Record<string, unknown> = {};
-        if (typeof config.rules === 'string' && config.rules.trim().length > 0) {
-            meta.rules = config.rules.trim();
-        }
-        if (typeof config.systemPromptOverride === 'string' && config.systemPromptOverride.trim().length > 0) {
-            meta.systemPromptOverride = config.systemPromptOverride.trim();
-        }
+        const meta = (this.options.buildSessionMeta ?? buildGrokSessionMeta)(config);
         if (Object.keys(meta).length > 0) {
             params._meta = meta;
         }
@@ -287,20 +283,21 @@ export class AcpSdkBackend implements AgentBackend {
         this.messageHandler = new AcpMessageHandler(onUpdate);
         this.isProcessingMessage = true;
         this.lastSessionUpdateAt = Date.now();
+        this.lastContextUsed = null;
         let stopReason: string | null = null;
         let usage: AgentUsage | undefined;
+        let response: unknown;
 
         try {
             // No timeout for prompt requests - they can run for extended periods
             // during complex tasks, tool-heavy operations, or slow model responses
-            const response = await this.transport.sendRequest('session/prompt', {
+            response = await this.transport.sendRequest('session/prompt', {
                 sessionId,
                 prompt: content
             }, { timeoutMs: Infinity });
 
             if (isObject(response)) {
                 stopReason = asString(response.stopReason);
-                usage = extractAcpUsage(response);
             }
         } finally {
             await this.waitForSessionUpdateQuiet(
@@ -308,6 +305,9 @@ export class AcpSdkBackend implements AgentBackend {
                 AcpSdkBackend.UPDATE_DRAIN_TIMEOUT_MS
             );
             this.messageHandler?.flushText();
+            if (isObject(response)) {
+                usage = extractAcpUsage(response, this.lastContextUsed);
+            }
             try {
                 if (stopReason) {
                     onUpdate({ type: 'turn_complete', stopReason, usage });
@@ -496,6 +496,11 @@ export class AcpSdkBackend implements AgentBackend {
         }
         this.lastSessionUpdateAt = Date.now();
         const update = params.update;
+        if (isObject(update) && update.sessionUpdate === 'usage_update') {
+            this.lastContextUsed = asFiniteNumber(update.used) ?? this.lastContextUsed;
+            this.lastContextSize = asFiniteNumber(update.size) ?? this.lastContextSize;
+            return;
+        }
         this.messageHandler?.handleUpdate(update);
     }
 
@@ -594,6 +599,17 @@ export class AcpSdkBackend implements AgentBackend {
     }
 }
 
+function buildGrokSessionMeta(config: AgentSessionConfig): Record<string, unknown> {
+    const meta: Record<string, unknown> = {};
+    if (typeof config.rules === 'string' && config.rules.trim().length > 0) {
+        meta.rules = config.rules.trim();
+    }
+    if (typeof config.systemPromptOverride === 'string' && config.systemPromptOverride.trim().length > 0) {
+        meta.systemPromptOverride = config.systemPromptOverride.trim();
+    }
+    return meta;
+}
+
 function asFiniteNumber(value: unknown): number | null {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
         return null;
@@ -602,15 +618,16 @@ function asFiniteNumber(value: unknown): number | null {
 }
 
 /**
- * Grok (and potentially other ACP agents) attach token stats on prompt result `_meta`.
+ * Token stats from a prompt result: Grok uses `_meta`, standard ACP uses `usage`
+ * (whose totals span the whole turn, so `usage_update.used` is preferred for context occupancy).
  */
-export function extractAcpUsage(response: Record<string, unknown>): AgentUsage | undefined {
-    const meta = isObject(response._meta) ? response._meta : null;
+export function extractAcpUsage(response: Record<string, unknown>, contextUsed?: number | null): AgentUsage | undefined {
+    const meta = isObject(response._meta) ? response._meta : isObject(response.usage) ? response.usage : null;
     if (!meta) {
         return undefined;
     }
 
-    const totalTokens = asFiniteNumber(meta.totalTokens);
+    const totalTokens = contextUsed ?? asFiniteNumber(meta.totalTokens);
     const inputTokens = asFiniteNumber(meta.inputTokens);
     const outputTokens = asFiniteNumber(meta.outputTokens) ?? 0;
     const cacheReadTokens = asFiniteNumber(meta.cachedReadTokens)

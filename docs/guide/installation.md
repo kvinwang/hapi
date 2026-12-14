@@ -4,7 +4,7 @@ Install the HAPI CLI and set up the hub.
 
 ## Prerequisites
 
-- Claude Code, OpenAI Codex CLI, Cursor Agent CLI, Google Gemini CLI, Grok Build CLI, or OpenCode CLI installed
+- Claude Code, OpenAI Codex CLI, Cursor Agent CLI, Google Gemini CLI, Grok Build CLI, Antigravity CLI, or OpenCode CLI installed
 
 Verify your CLI is installed:
 
@@ -24,6 +24,9 @@ gemini --version
 # For Grok Build CLI
 grok --version
 
+# For Antigravity CLI
+agy --version
+
 # For OpenCode CLI
 opencode --version
 ```
@@ -34,7 +37,7 @@ HAPI has three components:
 
 | Component | Role | Required |
 |-----------|------|----------|
-| **CLI** | Wraps AI agents (Claude/Codex/Cursor/Gemini/Grok/OpenCode), runs sessions | Yes |
+| **CLI** | Wraps AI agents (Claude/Codex/Cursor/Gemini/Grok/Antigravity/OpenCode), runs sessions | Yes |
 | **Hub** | Central coordinator: persistence, real-time sync, remote access | Yes |
 | **Runner** | Background service for remote session spawning | Optional |
 

@@ -17,6 +17,7 @@ export function getAgentName(session: Session): string {
     if (flavor === 'cursor') return 'Cursor'
     if (flavor === 'gemini') return 'Gemini'
     if (flavor === 'grok') return 'Grok'
+    if (flavor === 'agy') return 'Antigravity'
     if (flavor === 'opencode') return 'OpenCode'
     if (flavor === 'pi') return 'Pi'
     return 'Agent'

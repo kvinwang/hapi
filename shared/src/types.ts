@@ -32,6 +32,7 @@ export type {
     EffortMode,
     GeminiPermissionMode,
     GrokPermissionMode,
+    AgyPermissionMode,
     OpencodePermissionMode,
     PiPermissionMode,
     KnownModelMode,
