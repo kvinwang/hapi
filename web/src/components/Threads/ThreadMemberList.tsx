@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useTranslation } from '@/lib/use-translation'
 import { ThreadAvatar } from './ThreadAvatar'
-import { memberName, threadButton, type Member } from './types'
+import { memberAgent, memberName, threadButton, type Member } from './types'
 
 /** A read-only member list, for guests who cannot manage the thread. */
 export function ThreadMemberList({ members, open, onOpenChange }: { members: Member[]; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -19,6 +19,7 @@ export function ThreadMemberList({ members, open, onOpenChange }: { members: Mem
                         <li key={member.id} className="flex items-center gap-2">
                             {member.kind === 'user' ? <span className="w-7 shrink-0" /> : <ThreadAvatar id={member.id} kind={member.kind} />}
                             <span className="min-w-0 flex-1 truncate font-medium">{memberName(member)}</span>
+                            {memberAgent(member) && <span className="shrink-0 text-xs text-[var(--app-hint)]">{memberAgent(member)}</span>}
                             <span className="text-xs text-[var(--app-hint)]">{member.status}</span>
                         </li>
                     ))}

@@ -100,6 +100,8 @@ export class ThreadService {
                 machineId: session?.metadata?.machineId,
                 machine: session?.metadata?.host,
                 path: session?.metadata?.path,
+                agent: session?.metadata?.flavor ?? undefined,
+                model: session?.metadata?.resolvedModel || (session?.modelMode !== 'default' ? session?.modelMode : undefined),
                 status:
                     member.kind !== 'session'
                         ? member.kind

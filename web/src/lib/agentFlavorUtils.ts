@@ -25,3 +25,9 @@ export function supportsEffortMode(flavor?: string | null): boolean {
 export function isKnownFlavor(flavor?: string | null): boolean {
     return isClaudeFlavor(flavor) || isCodexFamilyFlavor(flavor) || isCursorFlavor(flavor)
 }
+
+export function formatAgentLabel(flavor: string): string {
+    if (flavor === 'opencode') return 'OpenCode'
+    if (flavor === 'agy') return 'Antigravity'
+    return flavor.charAt(0).toUpperCase() + flavor.slice(1)
+}

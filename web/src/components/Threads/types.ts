@@ -1,15 +1,22 @@
 import { THREAD_MENTION, threadTextMentions, type ThreadMember } from '@hapi/protocol/threads'
+import { formatAgentLabel } from '@/lib/agentFlavorUtils'
 
 export type Member = ThreadMember & {
     title?: string
     summary?: { text: string }
     machine?: string
     path?: string
+    agent?: string
+    model?: string
     status: string
 }
 
 export const memberName = (member: Member): string =>
     member.title || member.summary?.text || member.path || (member.kind === 'user' ? 'You' : member.id.slice(0, 8))
+/** Agent CLI and model, e.g. `Codex · gpt-5.5`. */
+export const memberAgent = (member: Member | undefined): string | undefined =>
+    [member?.agent && formatAgentLabel(member.agent), member?.model].filter(Boolean).join(' · ') || undefined
+
 /** Members mentioned as `@<member id>` in the text. */
 export const mentionedIds = (text: string, members: { id: string }[]): string[] =>
     threadTextMentions(text).filter(id => members.some(member => member.id === id))

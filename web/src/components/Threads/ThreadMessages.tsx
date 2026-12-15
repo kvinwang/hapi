@@ -64,6 +64,7 @@ function toChatMessage(message: ThreadMessage): ThreadMessageLike {
 export function ThreadMessages({
     messages,
     name,
+    agent,
     onReply,
     api,
     showReceipts = false,
@@ -71,6 +72,7 @@ export function ThreadMessages({
 }: {
     messages: ThreadMessage[]
     name: (id: string) => string
+    agent?: (id: string) => string | undefined
     onReply?: (message: ThreadMessage) => void
     api?: ApiClient
     showReceipts?: boolean
@@ -115,6 +117,7 @@ export function ThreadMessages({
                                 className={`mb-1 flex items-center gap-2 text-xs text-[var(--app-hint)] ${human ? 'justify-end' : ''}`}
                             >
                                 <span className="font-medium">{message.sender.kind === 'guest' ? `${message.sender.name} (guest)` : message.sender.kind === 'user' && message.sender.guest ? 'Guest' : name(senderId)}</span>
+                                {message.sender.kind === 'session' && agent?.(senderId) && <span>{agent(senderId)}</span>}
                                 <time
                                     dateTime={new Date(message.createdAt).toISOString()}
                                     title={new Date(message.createdAt).toLocaleString()}

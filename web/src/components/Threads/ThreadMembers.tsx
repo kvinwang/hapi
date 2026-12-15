@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useAppContext } from '@/lib/app-context'
 import { useSessions } from '@/hooks/queries/useSessions'
 import { ThreadAvatar } from './ThreadAvatar'
-import { threadButton, threadInput, memberName, type Member } from './types'
+import { threadButton, threadInput, memberAgent, memberName, type Member } from './types'
 
 export function ThreadMembers({
     thread,
@@ -80,6 +80,7 @@ export function ThreadMembers({
                                 )}
                                 <span className="ml-auto text-xs text-[var(--app-hint)]">{member.status}</span>
                             </div>
+                            {memberAgent(member) && <p className="mt-1 text-xs text-[var(--app-hint)]">{memberAgent(member)}</p>}
                             {member.summary?.text && <p className="mt-1 text-sm">{member.summary.text}</p>}
                             <p className="mt-1 break-all text-xs text-[var(--app-hint)]">
                                 {member.machine} {member.path}

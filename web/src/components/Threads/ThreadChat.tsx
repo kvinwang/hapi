@@ -15,7 +15,7 @@ import { ThreadShareDialog } from './ThreadShareDialog'
 import { ThreadGuestDialog } from './ThreadGuestDialog'
 import { ThreadTags } from './ThreadTags'
 import { ThreadTagsDialog } from './ThreadTagsDialog'
-import { threadButton, type Member } from './types'
+import { memberAgent, threadButton, type Member } from './types'
 import { useThreadScroll } from './useThreadScroll'
 
 const HEADER_BUTTON = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--app-hint)] transition-colors hover:bg-[var(--app-secondary-bg)] hover:text-[var(--app-fg)] disabled:opacity-40'
@@ -203,6 +203,7 @@ export function ThreadChat({ threadId, fromSession, onBack }: { threadId: string
                         <ThreadMessages
                             messages={messages}
                             name={name}
+                            agent={id => memberAgent(members.find(member => member.id === id))}
                             onReply={thread?.archived ? undefined : message => {
                                 setReply(message)
                                 composer.current?.open()

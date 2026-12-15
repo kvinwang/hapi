@@ -14,6 +14,7 @@ import { formatMessageTimestamp } from '@/chat/presentation'
 import { useTapReveal } from '@/hooks/useTapReveal'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { CopyIcon, CheckIcon } from '@/components/icons'
+import { formatAgentLabel } from '@/lib/agentFlavorUtils'
 
 const CONTEXT_SUMMARY_PREFIX = 'This session is being continued from a previous conversation'
 
@@ -43,12 +44,6 @@ function ForkIcon(props: { className?: string }) {
 const TOOL_COMPONENTS = {
     Fallback: HappyToolMessage
 } as const
-
-function formatAgentLabel(flavor: string): string {
-    if (flavor === 'opencode') return 'OpenCode'
-    if (flavor === 'agy') return 'Antigravity'
-    return flavor.charAt(0).toUpperCase() + flavor.slice(1)
-}
 
 function AssistantText() {
     const { t } = useTranslation()
