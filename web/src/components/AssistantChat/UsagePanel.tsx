@@ -5,6 +5,7 @@ import type {
     CodexUsagePayload,
     GrokCreditAmount,
     GrokUsagePayload,
+    AgyUsagePayload,
     UsageRateLimit,
     UsageResponse
 } from '@/types/api'
@@ -73,15 +74,13 @@ function getBarColor(percent: number): string {
 function UsageBar(props: {
     label: string
     percent: number
-    resetAt: string | number
+    resetAt?: string | number | null
     nowMs: number
 }) {
     const { t, locale } = useTranslation()
     const percent = Math.floor(props.percent)
     const barColor = getBarColor(percent)
     const localeTag = getLocaleTag(locale)
-    const absoluteTime = formatAbsoluteTime(props.resetAt, localeTag)
-    const countdown = formatCountdown(props.resetAt, props.nowMs, locale, t('usage.now'))
 
     return (
         <div className="flex flex-col gap-0.5">
@@ -95,9 +94,14 @@ function UsageBar(props: {
                     style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
                 />
             </div>
-            <span className="text-[10px] text-[var(--app-hint)]">
-                {t('usage.resetsIn', { countdown, time: absoluteTime })}
-            </span>
+            {props.resetAt != null ? (
+                <span className="text-[10px] text-[var(--app-hint)]">
+                    {t('usage.resetsIn', {
+                        countdown: formatCountdown(props.resetAt, props.nowMs, locale, t('usage.now')),
+                        time: formatAbsoluteTime(props.resetAt, localeTag)
+                    })}
+                </span>
+            ) : null}
         </div>
     )
 }
@@ -225,6 +229,7 @@ export function UsagePanel(props: {
     const providerUsageSupported = props.agentFlavor === 'claude'
         || props.agentFlavor === 'codex'
         || props.agentFlavor === 'grok'
+        || props.agentFlavor === 'agy'
         || props.agentFlavor == null
         || props.agentFlavor === ''
 
@@ -382,7 +387,7 @@ export function UsagePanel(props: {
         )
     }
 
-    if (!data || (data.provider !== 'claude' && data.provider !== 'codex' && data.provider !== 'grok')) {
+    if (!data || (data.provider !== 'claude' && data.provider !== 'codex' && data.provider !== 'grok' && data.provider !== 'agy')) {
         if (sessionUsageSection) {
             return (
                 <div className="flex flex-col gap-3 px-3 py-3">
@@ -465,6 +470,27 @@ export function UsagePanel(props: {
                         </div>
                     )
                 })()
+            ) : data.provider === 'agy' ? (
+                <div className={`grid items-start gap-4 ${sessionUsageSection ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                    {sessionUsageSection ? <div className="min-w-0">{sessionUsageSection}</div> : null}
+                    <div className="flex min-w-0 flex-col gap-3">
+                        {((data.usage as AgyUsagePayload | undefined)?.groups ?? []).map((group) => (
+                            <div key={group.name} className="flex flex-col gap-3">
+                                <SectionTitle title={group.name} />
+                                {(group.buckets ?? []).map((bucket) => (
+                                    <UsageBar
+                                        key={bucket.id}
+                                        label={bucket.window === '5h' ? t('usage.fiveHour') : bucket.window === 'weekly' ? t('usage.weekly') : bucket.name}
+                                        percent={(1 - bucket.remaining_fraction) * 100}
+                                        resetAt={bucket.reset_time}
+                                        nowMs={nowMs}
+                                    />
+                                ))}
+                            </div>
+                        ))}
+                        <InfoRow label={t('usage.updatedAt')} value={fetchedAtLabel} />
+                    </div>
+                </div>
             ) : data.provider === 'grok' ? (
                 (() => {
                     const usage = data.usage as GrokUsagePayload | undefined

@@ -425,10 +425,24 @@ export type GrokUsagePayload = {
     history?: GrokBillingHistoryEntry[] | null
 }
 
+/** From `agy usage --json` (`command.data`). */
+export type AgyUsagePayload = {
+    groups?: Array<{
+        name: string
+        buckets?: Array<{
+            id: string
+            name: string
+            window?: string
+            remaining_fraction: number
+            reset_time?: string
+        }>
+    }>
+}
+
 export type UsageResponse = {
     success: boolean
-    provider?: 'claude' | 'codex' | 'grok'
-    usage?: ClaudeUsagePayload | CodexUsagePayload | GrokUsagePayload
+    provider?: 'claude' | 'codex' | 'grok' | 'agy'
+    usage?: ClaudeUsagePayload | CodexUsagePayload | GrokUsagePayload | AgyUsagePayload
     error?: string
 }
 

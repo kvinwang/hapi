@@ -440,6 +440,17 @@ export class ApiMachineClient {
                     }
                 }
 
+                if (provider === 'agy') {
+                    const { execFile } = await import('node:child_process')
+                    const { promisify } = await import('node:util')
+                    const { stdout } = await promisify(execFile)('agy', ['usage', '--json'], { timeout: 15000 })
+                    const result = JSON.parse(stdout) as { status?: string; response?: string; command?: { data?: unknown } }
+                    if (result.status !== 'SUCCESS' || !result.command?.data) {
+                        return { success: false, error: result.response || 'Antigravity usage is not available' }
+                    }
+                    return { success: true, provider: 'agy', usage: result.command.data }
+                }
+
                 return { success: false, error: 'Unsupported usage provider' }
             } catch (error) {
                 return { success: false, error: error instanceof Error ? error.message : String(error) }

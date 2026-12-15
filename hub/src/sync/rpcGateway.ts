@@ -328,7 +328,7 @@ export class RpcGateway {
         return await this.sessionRpc(sessionId, 'goal-clear', {})
     }
 
-    async getUsage(machineId: string, provider: 'claude' | 'codex' | 'grok'): Promise<unknown> {
+    async getUsage(machineId: string, provider: 'claude' | 'codex' | 'grok' | 'agy'): Promise<unknown> {
         return await this.machineRpc(machineId, 'get-usage', { provider })
     }
 

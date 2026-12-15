@@ -1175,7 +1175,7 @@ export class SyncEngine {
         return await this.rpcGateway.checkPathsExist(machineId, paths)
     }
 
-    async getUsage(machineId: string, provider: 'claude' | 'codex' | 'grok'): Promise<unknown> {
+    async getUsage(machineId: string, provider: 'claude' | 'codex' | 'grok' | 'agy'): Promise<unknown> {
         return await this.rpcGateway.getUsage(machineId, provider)
     }
 
