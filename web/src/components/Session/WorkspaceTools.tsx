@@ -220,9 +220,11 @@ export function WorkspaceTools({
                 className={`z-40 flex max-h-[calc(100dvh-1rem)] select-none flex-col overflow-y-auto overscroll-contain touch-pan-y items-center gap-2 border-[var(--app-border)] bg-[var(--app-bg)] p-1 ${
                     toolbarLayout === 'floating'
                         ? 'fixed rounded-xl border shadow-lg'
-                        : `sticky top-0 h-dvh w-12 shrink-0 self-start overflow-y-auto ${toolbarLayout === 'right' ? 'order-last border-l' : 'border-r'}`
+                        : `sticky top-[var(--visual-top,0px)] h-dvh w-12 shrink-0 self-start overflow-y-auto pt-[calc(0.25rem+env(safe-area-inset-top))] ${toolbarLayout === 'right' ? 'order-last border-l' : 'border-r'}`
                 }`}
-                style={toolbarLayout === 'floating' ? { left: mobilePosition.x, top: mobilePosition.y } : undefined}
+                style={toolbarLayout === 'floating'
+                    ? { left: mobilePosition.x, top: `max(${mobilePosition.y}px, calc(env(safe-area-inset-top) + 8px))` }
+                    : undefined}
             >
                 <button
                     type="button"
