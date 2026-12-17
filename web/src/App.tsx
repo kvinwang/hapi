@@ -34,6 +34,7 @@ import { useSessions } from '@/hooks/queries/useSessions'
 import { buildEmbedSnapshot, useEmbedCommands, useEmbedRouteReport } from '@/hooks/useEmbedRouteReport'
 import { getMessageWindowState } from '@/lib/message-window-store'
 import { runInspectScript } from '@/lib/inspect'
+import { useBrokenViewportClicks } from '@/components/Session/documentScroll'
 import { normalizeDecryptedMessage } from '@hapi/protocol/chat'
 import type { Session } from '@/types/api'
 
@@ -354,6 +355,8 @@ function AppInner() {
         onEvent: handleSseEvent,
         onToast: handleToast
     })
+
+    useBrokenViewportClicks()
 
     useVisibilityReporter({
         api,

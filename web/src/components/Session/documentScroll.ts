@@ -29,6 +29,47 @@ export function useViewportBroken(): boolean {
     return useSyncExternalStore(subscribeViewport, viewportBroken, () => false)
 }
 
+const CLICKABLE = 'button, a[href], [role="button"], [role="tab"], [role="menuitem"], input, textarea, select, summary, label'
+
+/** The smallest visible clickable element whose box holds the point: hit testing by geometry. */
+function clickableAt(x: number, y: number): HTMLElement | null {
+    let best: HTMLElement | null = null
+    let bestArea = Infinity
+    for (const element of document.querySelectorAll<HTMLElement>(CLICKABLE)) {
+        const rect = element.getBoundingClientRect()
+        if (!rect.width || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue
+        if (!element.checkVisibility({ visibilityProperty: true })) continue
+        const area = rect.width * rect.height
+        if (area < bestArea) {
+            best = element
+            bestArea = area
+        }
+    }
+    return best
+}
+
+/**
+ * In that broken state iOS hit-tests nothing: every tap lands on <html>, though with the right coordinates.
+ * Route such clicks to the control under the finger.
+ */
+export function useBrokenViewportClicks(): void {
+    const broken = useViewportBroken()
+    useEffect(() => {
+        if (!broken) return
+        const onClick = (event: MouseEvent) => {
+            if (event.target !== document.documentElement) return
+            const target = clickableAt(event.clientX, event.clientY)
+            if (!target) return
+            event.preventDefault()
+            event.stopPropagation()
+            if (target.matches('input, textarea, select')) target.focus()
+            else target.click()
+        }
+        document.addEventListener('click', onClick, true)
+        return () => document.removeEventListener('click', onClick, true)
+    }, [broken])
+}
+
 /** Puts the page into document scrolling for as long as a conversation view is using it. */
 export function useDocumentScrollRoot(enabled: boolean): void {
     useLayoutEffect(() => {
