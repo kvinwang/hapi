@@ -1,4 +1,4 @@
-import { createContext, useEffect, useLayoutEffect } from 'react'
+import { createContext, useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 
 /**
  * Touch layouts scroll the chat with the page itself instead of an inner scroller, so mobile browsers can
@@ -6,6 +6,28 @@ import { createContext, useEffect, useLayoutEffect } from 'react'
  * <html> while this is on; the chain of containers marked `doc-flow` then grows with its content.
  */
 export const DocumentScrollContext = createContext(false)
+
+/**
+ * iOS can leave an installed web app's WebView with a zero-height viewport (seen after switching a foldable's
+ * screens, surviving reloads): once the page scrolls, sticky and fixed elements drift off screen and taps on them
+ * hit nothing. Pages keep to an inner scroller then, since at scroll position 0 everything still lines up.
+ */
+function viewportBroken(): boolean {
+    return window.innerHeight === 0 && document.documentElement.clientHeight > 0
+}
+
+function subscribeViewport(callback: () => void): () => void {
+    window.addEventListener('resize', callback)
+    window.visualViewport?.addEventListener('resize', callback)
+    return () => {
+        window.removeEventListener('resize', callback)
+        window.visualViewport?.removeEventListener('resize', callback)
+    }
+}
+
+export function useViewportBroken(): boolean {
+    return useSyncExternalStore(subscribeViewport, viewportBroken, () => false)
+}
 
 /** Puts the page into document scrolling for as long as a conversation view is using it. */
 export function useDocumentScrollRoot(enabled: boolean): void {

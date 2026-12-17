@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ComposerDockContext } from '@/components/Session/composerDock'
-import { DocumentScrollContext } from '@/components/Session/documentScroll'
+import { DocumentScrollContext, useViewportBroken } from '@/components/Session/documentScroll'
 import type { PanelItemId } from '@/components/Session/PanelSections'
 import { listButton, type WorkspaceButtonId } from '@/components/Session/WorkspaceTabBar'
 import { WorkspaceTools } from '@/components/Session/WorkspaceTools'
@@ -26,6 +26,7 @@ export function ConversationFrame({ capabilities, children }: { capabilities: Co
     const { assistant } = useConversationRuntime()
     const { t } = useTranslation()
     const { composer: composerLayout } = useWorkspaceLayout()
+    const viewportBroken = useViewportBroken()
     const [composerDock, setComposerDock] = useState<HTMLElement | null>(null)
     const { voice, readback } = assistant
     const items: Partial<Record<PanelItemId, ReactNode>> = {
@@ -55,7 +56,7 @@ export function ConversationFrame({ capabilities, children }: { capabilities: Co
     return (
         <WorkspaceTools items={items}>
             <ComposerDockContext.Provider value={capabilities.composer ? composerDock : null}>
-                <DocumentScrollContext.Provider value={capabilities.documentScroll && composerLayout === 'docked'}>
+                <DocumentScrollContext.Provider value={capabilities.documentScroll && composerLayout === 'docked' && !viewportBroken}>
                     {children}
                 </DocumentScrollContext.Provider>
             </ComposerDockContext.Provider>
