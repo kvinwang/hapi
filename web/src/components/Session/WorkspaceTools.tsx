@@ -187,6 +187,19 @@ export function WorkspaceTools({
         [mobilePosition, selection.begin]
     )
 
+    // At both ends: dragging down from the top one can start at the screen's top edge, which iOS claims.
+    const dragHandle = (
+        <button
+            type="button"
+            onPointerDown={startDrag}
+            className="flex h-4 w-9 shrink-0 items-center justify-center rounded-md text-[var(--app-hint)] active:bg-[var(--app-subtle-bg)] drag-handle"
+            aria-label="Drag tabs"
+            title="Drag"
+        >
+            <span className="h-0.5 w-4 rounded-full bg-current opacity-70" />
+        </button>
+    )
+
     return (
         <div
             ref={workspaceRef}
@@ -220,21 +233,13 @@ export function WorkspaceTools({
                 className={`z-40 flex max-h-[calc(100dvh-1rem)] select-none flex-col overflow-y-auto overscroll-contain touch-pan-y items-center gap-2 border-[var(--app-border)] bg-[var(--app-bg)] p-1 ${
                     toolbarLayout === 'floating'
                         ? 'fixed rounded-xl border shadow-lg'
-                        : `sticky top-[var(--visual-top,0px)] h-dvh w-12 shrink-0 self-start overflow-y-auto pt-[calc(0.25rem+env(safe-area-inset-top))] ${toolbarLayout === 'right' ? 'order-last border-l' : 'border-r'}`
+                        : `sticky top-[var(--visual-top,0px)] h-dvh w-12 shrink-0 self-start overflow-y-auto pt-[calc(0.25rem+var(--toolbar-safe-top))] ${toolbarLayout === 'right' ? 'order-last border-l' : 'border-r'}`
                 }`}
                 style={toolbarLayout === 'floating'
-                    ? { left: mobilePosition.x, top: `max(${mobilePosition.y}px, calc(env(safe-area-inset-top) + 8px))` }
+                    ? { left: mobilePosition.x, top: `max(${mobilePosition.y}px, calc(var(--toolbar-safe-top) + 8px))` }
                     : undefined}
             >
-                <button
-                    type="button"
-                    onPointerDown={startDrag}
-                    className="flex h-4 w-9 shrink-0 items-center justify-center rounded-md text-[var(--app-hint)] active:bg-[var(--app-subtle-bg)] drag-handle"
-                    aria-label="Drag tabs"
-                    title="Drag"
-                >
-                    <span className="h-0.5 w-4 rounded-full bg-current opacity-70" />
-                </button>
+                {dragHandle}
                 <PanelSections expanded={mobileTabsVisible} items={items} />
                 <button
                     type="button"
@@ -257,6 +262,7 @@ export function WorkspaceTools({
                         <polyline points={mobileTabsVisible ? '18 15 12 9 6 15' : '6 9 12 15 18 9'} />
                     </svg>
                 </button>
+                {dragHandle}
             </div>
             {children}
         </div>

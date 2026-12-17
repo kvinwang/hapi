@@ -748,6 +748,18 @@ html.doc-scroll .chat-content {
 }
 
 
+/* Where the workspace toolbar may start. iOS keeps the top edge for its Notification Center pull even where it
+   reports no inset (an iPhone foldable's inner screen), so a touch toolbar there must stay clear of it. */
+:root {
+    --toolbar-safe-top: env(safe-area-inset-top);
+}
+
+@media (pointer: coarse) {
+    :root {
+        --toolbar-safe-top: max(env(safe-area-inset-top), 1.75rem);
+    }
+}
+
 .drag-handle,
 html.hapi-dragging,
 html.hapi-dragging * {
