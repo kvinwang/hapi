@@ -396,7 +396,7 @@ function SessionView(props: { sessionId: string; onBack: () => void; onOpenSubag
                     url: ''
                 })
             }
-            // 'no-session' and 'pending' don't need toast - either invalid state or expected behavior
+            // 'no-session' doesn't need a toast: invalid state
         }
     })
 

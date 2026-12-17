@@ -18,7 +18,7 @@ type SendMessageInput = {
     attachments?: AttachmentMetadata[]
 }
 
-type BlockedReason = 'no-api' | 'no-session' | 'pending'
+type BlockedReason = 'no-api' | 'no-session'
 
 type UseSendMessageOptions = {
     resolveSessionId?: (sessionId: string) => Promise<string>
@@ -71,7 +71,6 @@ export function useSendMessage(
 } {
     const { haptic } = usePlatform()
     const [isResolving, setIsResolving] = useState(false)
-    const resolveGuardRef = useRef(false)
     const sendChainRef = useRef<Promise<void>>(Promise.resolve())
 
     const mutation = useMutation({
@@ -94,79 +93,57 @@ export function useSendMessage(
         },
     })
 
-    const sendMessage = (text: string, attachments?: AttachmentMetadata[]) => {
-        if (!api) {
-            options?.onBlocked?.('no-api')
+    const readySessionId = (): string | null => {
+        const reason = !api ? 'no-api' : !sessionId ? 'no-session' : null
+        if (reason) {
+            options?.onBlocked?.(reason)
             haptic.notification('error')
-            return
         }
-        if (!sessionId) {
-            options?.onBlocked?.('no-session')
-            haptic.notification('error')
-            return
-        }
-        const localId = makeClientSideId('local')
-        const createdAt = Date.now()
-        // Chain rather than reject overlapping sends: a /clear followed by a message must reach the
-        // hub in that order, or the CLI's /clear handling discards the message queued before it.
+        return reason ? null : sessionId
+    }
+
+    // Chain rather than reject overlapping sends: a /clear followed by a message must reach the
+    // hub in that order, or the CLI's /clear handling discards the message queued before it.
+    const enqueue = (sourceId: string, input: Omit<SendMessageInput, 'sessionId'>) => {
         sendChainRef.current = sendChainRef.current.then(async () => {
-            let targetSessionId = sessionId
+            let targetSessionId = sourceId
             if (options?.resolveSessionId) {
-                resolveGuardRef.current = true
                 setIsResolving(true)
                 try {
-                    const resolved = await options.resolveSessionId(sessionId)
-                    if (resolved && resolved !== sessionId) {
+                    const resolved = await options.resolveSessionId(sourceId)
+                    if (resolved && resolved !== sourceId) {
                         options.onSessionResolved?.(resolved)
                         targetSessionId = resolved
                     }
                 } catch (error) {
                     haptic.notification('error')
                     console.error('Failed to resolve session before send:', error)
+                    updateMessageStatus(sourceId, input.localId, 'failed')
                     return
                 } finally {
-                    resolveGuardRef.current = false
                     setIsResolving(false)
                 }
             }
             // Failures are surfaced by onError; the chain must keep going.
-            await mutation.mutateAsync({
-                sessionId: targetSessionId,
-                text,
-                localId,
-                createdAt,
-                attachments,
-            }).catch(() => undefined)
+            await mutation.mutateAsync({ ...input, sessionId: targetSessionId }).catch(() => undefined)
         })
     }
 
+    const sendMessage = (text: string, attachments?: AttachmentMetadata[]) => {
+        const target = readySessionId()
+        if (!target) return
+        enqueue(target, { text, localId: makeClientSideId('local'), createdAt: Date.now(), attachments })
+    }
+
     const retryMessage = (localId: string) => {
-        if (!api) {
-            options?.onBlocked?.('no-api')
-            haptic.notification('error')
-            return
-        }
-        if (!sessionId) {
-            options?.onBlocked?.('no-session')
-            haptic.notification('error')
-            return
-        }
-        if (mutation.isPending || resolveGuardRef.current) {
-            options?.onBlocked?.('pending')
-            return
-        }
-
-        const message = findMessageByLocalId(sessionId, localId)
-        if (!message?.originalText) return
-
-        updateMessageStatus(sessionId, localId, 'sending')
-
-        mutation.mutate({
-            sessionId,
-            text: message.originalText,
-            localId,
-            createdAt: message.createdAt,
-        })
+        const target = readySessionId()
+        if (!target) return
+        const message = findMessageByLocalId(target, localId)
+        if (message?.originalText === undefined || message.status !== 'failed') return
+        // Optimistic messages are built by optimisticUserMessage, so the shape is known.
+        const { attachments } = (message.content as { content: { attachments?: AttachmentMetadata[] } }).content
+        updateMessageStatus(target, localId, 'sending')
+        enqueue(target, { text: message.originalText, localId, createdAt: message.createdAt, attachments })
     }
 
     return {
