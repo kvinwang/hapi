@@ -44,7 +44,7 @@ Run Claude Code, Codex, Cursor Agent, Gemini, Grok Build, Antigravity, OpenCode,
   `--effort`, `--resume`, and HAPI-managed tool approvals. Agent credentials can be
   selected per session without modifying the machine's Pi configuration.
 - `hapi upload [--session <id>] [--name <filename>] <path>` - Upload a local file and print its share URL.
-- `hapi inspect [--timeout <ms>] <script> | --file <path>` - Run a script (async function body) in every open web app of your namespace and print their answers. Remote debugging; needs an admin token.
+- `hapi inspect [--list] [--client <id>] [--session <id>] [--timeout <ms>] <script> | --file <path>` - Run a script (async function body) in your open web apps (all, or the targeted ones) and print their answers. Remote debugging; needs an admin token.
 
 ### Agent threads
 

@@ -12,7 +12,18 @@ export type SSESubscription = {
     guest?: boolean
 }
 
+/** An owner's open web app, as `hapi inspect --list` shows it. */
+export type OwnerClient = {
+    id: string
+    sessionId: string | null
+    visible: boolean
+    userAgent: string | null
+    connectedAt: number
+}
+
 type SSEConnection = SSESubscription & {
+    userAgent: string | null
+    connectedAt: number
     send: (event: SyncEvent) => void | Promise<void>
     sendHeartbeat: () => void | Promise<void>
 }
@@ -38,6 +49,7 @@ export class SSEManager {
         sessionIds?: string[]
         machineId?: string | null
         guest?: boolean
+        userAgent?: string | null
         visibility?: VisibilityState
         send: (event: SyncEvent) => void | Promise<void>
         sendHeartbeat: () => void | Promise<void>
@@ -50,6 +62,8 @@ export class SSEManager {
             sessionIds: options.sessionIds ?? [],
             machineId: options.machineId ?? null,
             guest: Boolean(options.guest),
+            userAgent: options.userAgent ?? null,
+            connectedAt: Date.now(),
             send: options.send,
             sendHeartbeat: options.sendHeartbeat
         }
@@ -112,15 +126,24 @@ export class SSEManager {
         return successCount
     }
 
-    /** Sends to every owner (non-guest) connection of the namespace; returns how many were sent to. */
-    sendToOwners(namespace: string, event: SyncEvent): number {
-        let count = 0
-        for (const connection of this.connections.values()) {
-            if (connection.namespace !== namespace || connection.guest) continue
-            count += 1
-            void Promise.resolve(connection.send(event)).catch(() => this.unsubscribe(connection.id))
-        }
-        return count
+    listOwnerClients(namespace: string): OwnerClient[] {
+        return [...this.connections.values()]
+            .filter((connection) => connection.namespace === namespace && !connection.guest)
+            .map((connection) => ({
+                id: connection.id,
+                sessionId: connection.sessionId,
+                visible: this.visibilityTracker.isVisibleConnection(connection.id),
+                userAgent: connection.userAgent,
+                connectedAt: connection.connectedAt
+            }))
+    }
+
+    /** Sends to one connection; false when it is gone. */
+    sendTo(id: string, event: SyncEvent): boolean {
+        const connection = this.connections.get(id)
+        if (!connection) return false
+        void Promise.resolve(connection.send(event)).catch(() => this.unsubscribe(id))
+        return true
     }
 
     broadcast(event: SyncEvent): void {

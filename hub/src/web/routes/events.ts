@@ -100,6 +100,7 @@ export function createEventsRoutes(
                 sessionIds,
                 machineId,
                 guest: Boolean(c.get('guest')),
+                userAgent: c.req.header('user-agent') ?? null,
                 visibility,
                 send: async (event) => {
                     const allowed = c.get('guestEventAllowed')

@@ -163,19 +163,24 @@ export class ApiClient {
         )
     }
 
-    /** Runs a script in the owner's open web clients and returns their answers. */
-    async inspectWebClients(script: string, timeoutMs: number): Promise<{ clients: number; answers: Array<{ client?: unknown; result?: unknown; error?: string }> }> {
-        const response = await axios.post(
-            `${configuration.apiUrl}/cli/inspect`,
-            { script, timeoutMs },
-            {
-                headers: buildHubRequestHeaders({
-                    Authorization: `Bearer ${this.token}`,
-                    'Content-Type': 'application/json'
-                }),
-                timeout: timeoutMs + 10_000
-            }
-        )
+    /** The owner's open web apps that `inspectWebClients` can reach. */
+    async listInspectClients(): Promise<unknown> {
+        const response = await axios.get(`${configuration.apiUrl}/cli/inspect/clients`, {
+            headers: buildHubRequestHeaders({ Authorization: `Bearer ${this.token}` }),
+            timeout: 10_000
+        })
+        return response.data
+    }
+
+    /** Runs a script in the owner's open web apps (all, or the targeted ones) and returns their answers. */
+    async inspectWebClients(opts: { script: string; timeoutMs: number; clientIds?: string[]; sessionId?: string }): Promise<unknown> {
+        const response = await axios.post(`${configuration.apiUrl}/cli/inspect/run`, opts, {
+            headers: buildHubRequestHeaders({
+                Authorization: `Bearer ${this.token}`,
+                'Content-Type': 'application/json'
+            }),
+            timeout: opts.timeoutMs + 10_000
+        })
         return response.data
     }
 

@@ -100,7 +100,9 @@ const SESSION_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-
 
 const inspectRequestSchema = z.object({
     script: z.string().min(1),
-    timeoutMs: z.number().int().min(100).max(60_000).default(5_000)
+    timeoutMs: z.number().int().min(100).max(60_000).default(5_000),
+    clientIds: z.array(z.string().min(1)).optional(),
+    sessionId: z.string().optional()
 })
 
 const uploadFileSchema = z.object({
@@ -147,12 +149,19 @@ export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authServ
 
     app.route('/', createThreadRoutes(getSyncEngine, true))
 
-    app.post('/inspect', async (c) => {
+    app.use('/inspect/*', async (c, next) => {
         if (!inspect) return c.json({ error: 'Inspect unavailable' }, 503)
         if (!c.get('permissions').includes('admin')) return c.json({ error: 'Insufficient permissions' }, 403)
+        return await next()
+    })
+
+    app.get('/inspect/clients', (c) => c.json({ clients: inspect!.clients(c.get('namespace')) }))
+
+    app.post('/inspect/run', async (c) => {
         const parsed = inspectRequestSchema.safeParse(await c.req.json().catch(() => null))
         if (!parsed.success) return c.json({ error: 'Invalid body' }, 400)
-        return c.json(await inspect.request(c.get('namespace'), parsed.data.script, parsed.data.timeoutMs))
+        const { script, timeoutMs, ...target } = parsed.data
+        return c.json(await inspect!.request(c.get('namespace'), script, timeoutMs, target))
     })
 
     app.get('/sessions', (c) => {

@@ -6,34 +6,51 @@ import type { CommandDefinition } from './types'
 
 function printUsage(): void {
     console.log('Usage:')
-    console.log('  hapi inspect [--timeout <ms>] <script>')
-    console.log('  hapi inspect [--timeout <ms>] --file <path>')
+    console.log('  hapi inspect --list')
+    console.log('  hapi inspect [--client <id>]... [--session <id>] [--timeout <ms>] <script> | --file <path>')
     console.log('')
-    console.log('Runs the script (an async function body; `return` the result) in every open web app')
-    console.log('of your namespace and prints each client\'s answer as JSON.')
+    console.log('Runs the script (an async function body; `return` the result) in your open web apps and')
+    console.log('prints each answer as JSON. Without --client/--session every open web app runs it.')
+    console.log('')
+    console.log('Options:')
+    console.log('  --list            List open web apps (client id, viewed session, visibility, user agent)')
+    console.log('  --client <id>     Only this client (id prefix; repeatable)')
+    console.log('  --session <id>    Only clients viewing this session')
+    console.log('  --timeout <ms>    How long to wait for answers (default: 5000)')
 }
 
 async function runInspect(args: string[]): Promise<void> {
+    let list = false
     let timeoutMs = 5_000
     let script: string | undefined
+    let sessionId: string | undefined
+    const clientIds: string[] = []
+    const value = (i: number) => {
+        const next = args[i]
+        if (!next) throw new Error(`Missing value for ${args[i - 1]}`)
+        return next
+    }
     for (let i = 0; i < args.length; i += 1) {
         const arg = args[i]
-        if (arg === '--timeout') {
-            timeoutMs = Number(args[++i])
+        if (arg === '--list') list = true
+        else if (arg === '--client') clientIds.push(value(++i))
+        else if (arg === '--session') sessionId = value(++i)
+        else if (arg === '--file') script = await readFile(value(++i), 'utf8')
+        else if (arg === '--timeout') {
+            timeoutMs = Number(value(++i))
             if (!Number.isInteger(timeoutMs)) throw new Error('--timeout must be an integer (ms)')
-        } else if (arg === '--file') {
-            script = await readFile(args[++i] ?? '', 'utf8')
-        } else if (script === undefined) {
-            script = arg
-        } else {
-            throw new Error(`Unexpected argument: ${arg}`)
-        }
+        } else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`)
+        else if (script === undefined) script = arg
+        else throw new Error(`Unexpected argument: ${arg}`)
     }
-    if (!script) throw new Error('Missing script')
+    if (!list && !script) throw new Error('Missing script')
 
     await initializeToken()
     const api = await ApiClient.create()
-    console.log(JSON.stringify(await api.inspectWebClients(script, timeoutMs), null, 2))
+    const result = list
+        ? await api.listInspectClients()
+        : await api.inspectWebClients({ script: script!, timeoutMs, clientIds: clientIds.length ? clientIds : undefined, sessionId })
+    console.log(JSON.stringify(result, null, 2))
 }
 
 export const inspectCommand: CommandDefinition = {
