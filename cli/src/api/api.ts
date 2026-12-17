@@ -163,6 +163,22 @@ export class ApiClient {
         )
     }
 
+    /** Runs a script in the owner's open web clients and returns their answers. */
+    async inspectWebClients(script: string, timeoutMs: number): Promise<{ clients: number; answers: Array<{ client?: unknown; result?: unknown; error?: string }> }> {
+        const response = await axios.post(
+            `${configuration.apiUrl}/cli/inspect`,
+            { script, timeoutMs },
+            {
+                headers: buildHubRequestHeaders({
+                    Authorization: `Bearer ${this.token}`,
+                    'Content-Type': 'application/json'
+                }),
+                timeout: timeoutMs + 10_000
+            }
+        )
+        return response.data
+    }
+
     async uploadHostedFile(opts: {
         sessionId: string
         filename: string

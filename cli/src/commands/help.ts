@@ -39,6 +39,7 @@ ${chalk.bold('Other Commands:')}
   hapi thread            Thread collaboration (create, add, send, inbox, watch)
   hapi session           Session utilities (list, send, history, create, set-title, export)
   hapi upload            Upload file and print share URL
+  hapi inspect           Run a script in your open web apps (remote debugging)
 
 ${chalk.bold('Examples:')}
   hapi claude             Start a Claude Code session

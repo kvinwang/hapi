@@ -9,6 +9,7 @@ export type SSESubscription = {
     sessionId: string | null
     sessionIds?: string[]
     machineId: string | null
+    guest?: boolean
 }
 
 type SSEConnection = SSESubscription & {
@@ -36,6 +37,7 @@ export class SSEManager {
         sessionId?: string | null
         sessionIds?: string[]
         machineId?: string | null
+        guest?: boolean
         visibility?: VisibilityState
         send: (event: SyncEvent) => void | Promise<void>
         sendHeartbeat: () => void | Promise<void>
@@ -47,6 +49,7 @@ export class SSEManager {
             sessionId: options.sessionId ?? null,
             sessionIds: options.sessionIds ?? [],
             machineId: options.machineId ?? null,
+            guest: Boolean(options.guest),
             send: options.send,
             sendHeartbeat: options.sendHeartbeat
         }
@@ -107,6 +110,17 @@ export class SSEManager {
         }
 
         return successCount
+    }
+
+    /** Sends to every owner (non-guest) connection of the namespace; returns how many were sent to. */
+    sendToOwners(namespace: string, event: SyncEvent): number {
+        let count = 0
+        for (const connection of this.connections.values()) {
+            if (connection.namespace !== namespace || connection.guest) continue
+            count += 1
+            void Promise.resolve(connection.send(event)).catch(() => this.unsubscribe(connection.id))
+        }
+        return count
     }
 
     broadcast(event: SyncEvent): void {

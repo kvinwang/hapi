@@ -25,6 +25,7 @@ import { tokenCommand } from './token'
 import { hubCommand } from './hub'
 import { sessionCommand } from './session'
 import { uploadCommand } from './upload'
+import { inspectCommand } from './inspect'
 import type { CommandContext, CommandDefinition } from './types'
 
 const COMMANDS: CommandDefinition[] = [
@@ -44,6 +45,7 @@ const COMMANDS: CommandDefinition[] = [
     sessionCommand,
     threadCommand,
     uploadCommand,
+    inspectCommand,
     helpCommand,
     hookForwarderCommand,
     inviteCommand,

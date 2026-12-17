@@ -36,6 +36,8 @@ import { createGuestGrantRoutes } from './routes/guestGrants'
 import { createPreferencesRoutes } from './routes/preferences'
 import { createOmniVoiceRoutes } from './routes/omniVoice'
 import { createModelPricingRoutes } from './routes/modelPricing'
+import { createInspectRoutes } from './routes/inspect'
+import { InspectBroker } from '../inspect/inspectBroker'
 import { createLobstearRoutes, type LobstearService } from '../lobstear'
 import type { SSEManager } from '../sse/sseManager'
 import type { VisibilityTracker } from '../visibility/visibilityTracker'
@@ -280,7 +282,8 @@ function createWebApp(options: {
     app.use('/cli/*', bodyLimit({ maxSize: 50 * 1024 * 1024 }))
 
     const filesDir = join(configuration.dataDir, 'files')
-    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir))
+    const inspect = new InspectBroker(options.getSseManager)
+    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir, inspect))
 
     app.route('/api', createAuthRoutes(options.store, options.authService))
     app.route('/api', createBindRoutes(options.store, options.authService))
@@ -308,6 +311,7 @@ function createWebApp(options: {
         return c.json({ sessionId: guest.sessionId, allowAgents: guest.allowAgents, threadIds: guest.threadIds })
     })
     app.route('/api', createApiKeyRoutes(options.store, options.authService, options.revocationCache))
+    app.route('/api', createInspectRoutes(inspect))
     app.route('/api', createEventsRoutes(options.getSseManager, options.getSyncEngine, options.getVisibilityTracker, options.authService))
     app.route('/api', createSessionsRoutes(options.getSyncEngine, options.store))
     app.route('/api', createThreadGuestGrantRoutes(options.getSyncEngine))

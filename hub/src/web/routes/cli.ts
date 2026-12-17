@@ -10,6 +10,7 @@ import { hasPermission } from '../../auth/permissions'
 import type { Permission } from '../../store/types'
 import type { Machine, Session, SyncEngine } from '../../sync/syncEngine'
 import { resumeErrorStatus } from './guards'
+import type { InspectBroker } from '../../inspect/inspectBroker'
 
 const bearerSchema = z.string().regex(/^Bearer\s+(.+)$/i)
 
@@ -97,6 +98,11 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024
 
 const SESSION_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 
+const inspectRequestSchema = z.object({
+    script: z.string().min(1),
+    timeoutMs: z.number().int().min(100).max(60_000).default(5_000)
+})
+
 const uploadFileSchema = z.object({
     content: z.string().min(1),
     sessionId: z.string().regex(SESSION_ID_PATTERN),
@@ -111,7 +117,7 @@ function estimateBase64Bytes(base64: string): number {
     return Math.floor((len * 3) / 4) - padding
 }
 
-export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authService: AuthService, filesDir?: string): Hono<CliEnv> {
+export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authService: AuthService, filesDir?: string, inspect?: InspectBroker): Hono<CliEnv> {
     const app = new Hono<CliEnv>()
 
     app.use('*', async (c, next) => {
@@ -140,6 +146,14 @@ export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authServ
     })
 
     app.route('/', createThreadRoutes(getSyncEngine, true))
+
+    app.post('/inspect', async (c) => {
+        if (!inspect) return c.json({ error: 'Inspect unavailable' }, 503)
+        if (!c.get('permissions').includes('admin')) return c.json({ error: 'Insufficient permissions' }, 403)
+        const parsed = inspectRequestSchema.safeParse(await c.req.json().catch(() => null))
+        if (!parsed.success) return c.json({ error: 'Invalid body' }, 400)
+        return c.json(await inspect.request(c.get('namespace'), parsed.data.script, parsed.data.timeoutMs))
+    })
 
     app.get('/sessions', (c) => {
         if (!hasPermission(c.get('permissions'), 'sessions:read')) {

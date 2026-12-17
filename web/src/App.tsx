@@ -33,6 +33,7 @@ import type { SyncEvent } from '@/types/api'
 import { useSessions } from '@/hooks/queries/useSessions'
 import { buildEmbedSnapshot, useEmbedCommands, useEmbedRouteReport } from '@/hooks/useEmbedRouteReport'
 import { getMessageWindowState } from '@/lib/message-window-store'
+import { runInspectScript } from '@/lib/inspect'
 import { normalizeDecryptedMessage } from '@hapi/protocol/chat'
 import type { Session } from '@/types/api'
 
@@ -317,6 +318,10 @@ function AppInner() {
     }, [])
 
     const handleSseEvent = useCallback((event: SyncEvent) => {
+        if (event.type === 'inspect-request' && api) {
+            void runInspectScript(event.data.script).then((answer) => api.answerInspect(event.data.requestId, answer)).catch(() => undefined)
+            return
+        }
         if (event.type !== 'messages-trimmed' || !api || event.sessionId !== selectedSessionId) {
             return
         }

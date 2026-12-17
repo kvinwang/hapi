@@ -431,6 +431,14 @@ export const SyncEventSchema = z.discriminatedUnion('type', [
             url: z.string()
         })
     }),
+    // A script for the owner's open web clients to run and answer (`hapi inspect`, remote debugging).
+    SessionEventBaseSchema.extend({
+        type: z.literal('inspect-request'),
+        data: z.object({
+            requestId: z.string(),
+            script: z.string()
+        })
+    }),
     SessionEventBaseSchema.extend({
         type: z.literal('heartbeat'),
         data: z.object({

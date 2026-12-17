@@ -470,6 +470,10 @@ export class ApiClient {
         return await this.request(`/api/voice/omni/reply?${query}`, { signal })
     }
 
+    async answerInspect(requestId: string, answer: { client: unknown; result?: unknown; error?: string }): Promise<void> {
+        await this.request(`/api/inspect/${encodeURIComponent(requestId)}`, { method: 'POST', body: JSON.stringify(answer) })
+    }
+
     async reportVoiceEvent(event: string, detail: string): Promise<void> {
         await this.request('/api/voice/omni/log', { method: 'POST', body: JSON.stringify({ event, detail }) })
     }

@@ -99,6 +99,7 @@ export function createEventsRoutes(
                 sessionId: resolvedSessionId,
                 sessionIds,
                 machineId,
+                guest: Boolean(c.get('guest')),
                 visibility,
                 send: async (event) => {
                     const allowed = c.get('guestEventAllowed')
