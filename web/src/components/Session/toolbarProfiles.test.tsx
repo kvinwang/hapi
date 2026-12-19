@@ -2,15 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { toolbarScreenKey, useToolbarPreferences } from './toolbarProfiles'
 
-function resize(width: number, height: number, screenHeight = height) {
+function setViewport(width: number, height: number, screenHeight = height) {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
     Object.defineProperty(window.screen, 'height', { configurable: true, value: screenHeight })
     window.dispatchEvent(new Event('resize'))
 }
 
-beforeEach(() => { localStorage.clear(); resize(390, 844) })
-afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks() })
+/** Resizes long after the last edit, so nothing carries over. */
+function resize(width: number, height: number, screenHeight = height) {
+    vi.advanceTimersByTime(5000)
+    setViewport(width, height, screenHeight)
+}
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); localStorage.clear(); resize(390, 844) })
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 describe('toolbar screen overrides', () => {
     it('inherits the common settings and overrides only fields changed on this screen', () => {
@@ -92,4 +98,14 @@ it('inherits old composer visibility without overwriting it or unrelated screen 
     expect(localStorage.getItem('hapi.composerDockOpen')).toBe('0')
     act(() => resize(800, 1100))
     expect(result.current.preferences.composerOpen).toBe(false)
+})
+
+it('carries a change to the screen size it immediately causes', () => {
+    const { result } = renderHook(useToolbarPreferences)
+    act(() => result.current.update({ composerOpen: false }))
+    act(() => setViewport(800, 1100))
+    expect(result.current.preferences.composerOpen).toBe(false)
+    act(() => result.current.update({ composerOpen: true }))
+    act(() => setViewport(390, 844))
+    expect(result.current.preferences.composerOpen).toBe(true)
 })
