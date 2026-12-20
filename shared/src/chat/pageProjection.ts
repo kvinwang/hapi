@@ -142,7 +142,9 @@ const DATA_KEYS = [
     'type', 'subtype', 'summary',
     'modelUsage', 'total_cost_usd',
     'retryAttempt', 'maxRetries', 'durationMs', 'trigger', 'preTokens', 'tokensSaved',
-    'callId', 'name', 'input', 'id', 'info', 'message'
+    'callId', 'name', 'input', 'output', 'id', 'info', 'message',
+    // Codex-format usage reports carry their counts flat or under `usage`.
+    'model', 'usage', ...USAGE_KEYS
 ]
 
 function pick(source: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {

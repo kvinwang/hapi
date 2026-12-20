@@ -88,6 +88,17 @@ describe('page projection', () => {
         expect(drawn(projected)).toEqual(drawn(source))
     })
 
+    it('keeps the output and usage of codex-format messages', () => {
+        nextSeq = 0
+        const codex = (data: unknown) => message({ role: 'agent', content: { type: 'codex', data } })
+        for (const source of [
+            codex({ type: 'tool-call-result', callId: 'c1', output: { output: 'done', exit_code: 1 } }),
+            codex({ type: 'usage', input_tokens: 10, output_tokens: 2, cache_read_input_tokens: 5, model: 'm' })
+        ]) {
+            expect(normalizeDecryptedMessage(projectPageMessage(source)!)).toEqual(normalizeDecryptedMessage(source))
+        }
+    })
+
     it('carries a cwd that differs from the session', () => {
         nextSeq = 0
         const projected = projectPageMessage(claudeAssistant([{ type: 'text', text: 'Hi' }]), { sessionCwd: '/elsewhere' })!
