@@ -160,6 +160,9 @@ export async function bootstrapSession(options: SessionBootstrapOptions): Promis
         parentSessionId: options.parentSessionId ?? process.env.HAPI_PARENT_SESSION_ID ?? null
     })
 
+    // Inherited by every agent child process so `hapi` subcommands resolve this session.
+    process.env.HAPI_SESSION_ID = sessionInfo.id
+
     const release = await acquireSessionLock(configuration.happyHomeDir, sessionInfo.id)
     try {
         const session = api.sessionSyncClient(sessionInfo)
