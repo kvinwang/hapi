@@ -81,3 +81,18 @@ describe('normalizeAgentRecord tool group usage', () => {
         expect(message?.usage).toMatchObject({ cache_read_input_tokens: 1_200, context_tokens: 602 })
     })
 })
+
+describe('normalizeAgentRecord Codex tool calls', () => {
+    it.each([
+        ['Run update_steps', 'update_steps'],
+        ['Run npm test', 'Run npm test'],
+        ['File README.md', 'File README.md']
+    ])('normalizes tool name %s', (name, expected) => {
+        const message = normalizeAgentRecord('message-1', null, 123, {
+            type: 'codex',
+            data: { type: 'tool-call', callId: 'call-1', name, input: {} }
+        })
+
+        expect(message?.content).toMatchObject([{ type: 'tool-call', name: expected }])
+    })
+})

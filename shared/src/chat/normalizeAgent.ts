@@ -160,6 +160,13 @@ function normalizeAgentEvent(value: unknown): AgentEvent | null {
     return value as AgentEvent
 }
 
+/** ACP agents (agy) title built-in tools as `Run <tool_id>`; recover the tool id. */
+function normalizeCodexToolName(value: unknown): string {
+    const name = asString(value)
+    if (!name) return 'unknown'
+    return /^Run ([a-z][a-z0-9_]*)$/.exec(name)?.[1] ?? name
+}
+
 function isCodexToolResultError(output: unknown): boolean {
     if (!isObject(output)) return false
 
@@ -603,7 +610,7 @@ export function normalizeAgentRecord(
                 content: [{
                     type: 'tool-call',
                     id: data.callId,
-                    name: asString(data.name) ?? 'unknown',
+                    name: normalizeCodexToolName(data.name),
                     input: data.input,
                     description: null,
                     uuid,
