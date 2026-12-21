@@ -82,7 +82,10 @@ export function createSocketServer(deps: SocketServerDeps): {
 
     const rpcRegistry = new RpcRegistry()
     const sessionConnections = new SessionConnections()
-    const anonymousMachines = new AnonymousMachineRegistry(deps.anonymousMachineQuota ?? DEFAULT_ANONYMOUS_MACHINE_QUOTA)
+    const anonymousMachines = new AnonymousMachineRegistry(
+        deps.anonymousMachineQuota ?? DEFAULT_ANONYMOUS_MACHINE_QUOTA,
+        deps.store.anonymousMachines
+    )
     const idleTimeoutMs = resolveEnvNumber('HAPI_TERMINAL_IDLE_TIMEOUT_MS', DEFAULT_IDLE_TIMEOUT_MS)
     const maxTerminals = resolveEnvNumber('HAPI_TERMINAL_MAX_TERMINALS', DEFAULT_MAX_TERMINALS)
     const maxTerminalsPerSocket = maxTerminals

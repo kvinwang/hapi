@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
+import type { AnonymousMachineStore, StoredAnonymousMachine } from '../store/anonymousMachineStore'
 import { clampAliveTime } from '../sync/aliveTime'
 import { constantTimeEquals } from '../utils/crypto'
 
@@ -58,10 +59,24 @@ export type AnonymousCliMachine = {
     updatedAt: number
     active: boolean
     activeAt: number
-    metadata: AnonymousMachineMetadata
+    metadata: AnonymousMachineMetadata | null
     metadataVersion: number
-    runnerState: { status: 'running'; startedAt: number }
+    runnerState: { status: 'running'; startedAt: number } | null
     runnerStateVersion: number
+    notes: null
+    anonymous: true
+}
+
+export type AnonymousManagedMachine = {
+    id: string
+    namespace: string
+    active: boolean
+    activeAt: number
+    createdAt: number
+    updatedAt: number
+    metadata: AnonymousMachineMetadata | null
+    apiKeyId: null
+    apiKeyName: null
     notes: null
     anonymous: true
 }
@@ -101,10 +116,12 @@ export function hasRegisteredMachineNameConflict(
 export class AnonymousMachineRegistry {
     private readonly machines = new Map<string, AnonymousMachineEntry>()
     private readonly machineIdBySocket = new Map<string, string>()
+    private readonly store?: AnonymousMachineStore
     readonly quota: number
 
-    constructor(quota: number = DEFAULT_ANONYMOUS_MACHINE_QUOTA) {
+    constructor(quota: number = DEFAULT_ANONYMOUS_MACHINE_QUOTA, store?: AnonymousMachineStore) {
         this.quota = Number.isInteger(quota) && quota >= 0 ? quota : DEFAULT_ANONYMOUS_MACHINE_QUOTA
+        this.store = store
     }
 
     count(): number {
@@ -188,6 +205,7 @@ export class AnonymousMachineRegistry {
         const clamped = typeof time === 'number' ? clampAliveTime(time) : Date.now()
         if (clamped) {
             entry.activeAt = Math.max(entry.activeAt, clamped)
+            this.store?.touch(machineId, entry.activeAt)
         }
     }
 
@@ -196,6 +214,11 @@ export class AnonymousMachineRegistry {
         const entry = this.machines.get(machineId)
         if (!entry) return null
         return constantTimeEquals(entry.tunnelToken, token) ? entry : null
+    }
+
+    private storedMetadata(stored: StoredAnonymousMachine): AnonymousMachineMetadata | null {
+        if (!stored.metadata || typeof stored.metadata !== 'object') return null
+        return sanitizeAnonymousMetadata(stored.metadata)
     }
 
     toCliMachine(entry: AnonymousMachineEntry): AnonymousCliMachine {
@@ -218,12 +241,81 @@ export class AnonymousMachineRegistry {
         }
     }
 
+    private storedToCliMachine(stored: StoredAnonymousMachine): AnonymousCliMachine {
+        return {
+            id: stored.id,
+            seq: 0,
+            createdAt: stored.createdAt,
+            updatedAt: stored.lastSeenAt,
+            active: false,
+            activeAt: stored.lastSeenAt,
+            metadata: this.storedMetadata(stored),
+            metadataVersion: 1,
+            runnerState: null,
+            runnerStateVersion: 1,
+            notes: null,
+            anonymous: true
+        }
+    }
+
     listAsCliMachines(): AnonymousCliMachine[] {
-        return this.list().map((entry) => this.toCliMachine(entry))
+        const online = this.list().map((entry) => this.toCliMachine(entry))
+        if (!this.store) return online
+        const onlineIds = new Set(online.map((m) => m.id))
+        const offline = this.store.list()
+            .filter((stored) => !onlineIds.has(stored.id))
+            .map((stored) => this.storedToCliMachine(stored))
+        return [...online, ...offline]
+    }
+
+    listAsManagedMachines(): AnonymousManagedMachine[] {
+        const online: AnonymousManagedMachine[] = this.list().map((entry) => ({
+            id: entry.machineId,
+            namespace: 'anonymous',
+            active: true,
+            activeAt: entry.activeAt,
+            createdAt: entry.createdAt,
+            updatedAt: entry.activeAt,
+            metadata: entry.metadata,
+            apiKeyId: null,
+            apiKeyName: null,
+            notes: null,
+            anonymous: true
+        }))
+        if (!this.store) return online
+        const onlineIds = new Set(online.map((m) => m.id))
+        const offline: AnonymousManagedMachine[] = this.store.list()
+            .filter((stored) => !onlineIds.has(stored.id))
+            .map((stored) => ({
+                id: stored.id,
+                namespace: 'anonymous',
+                active: false,
+                activeAt: stored.lastSeenAt,
+                createdAt: stored.createdAt,
+                updatedAt: stored.lastSeenAt,
+                metadata: this.storedMetadata(stored),
+                apiKeyId: null,
+                apiKeyName: null,
+                notes: null,
+                anonymous: true
+            }))
+        return [...online, ...offline]
     }
 
     getAsCliMachine(machineId: string): AnonymousCliMachine | null {
         const entry = this.get(machineId)
-        return entry ? this.toCliMachine(entry) : null
+        if (entry) return this.toCliMachine(entry)
+        const stored = this.store?.get(machineId)
+        return stored ? this.storedToCliMachine(stored) : null
+    }
+
+    deleteOffline(machineId: string): { ok: true } | { ok: false; reason: 'active' | 'not-found' } {
+        if (this.machines.has(machineId)) {
+            return { ok: false, reason: 'active' }
+        }
+        if (this.store?.delete(machineId)) {
+            return { ok: true }
+        }
+        return { ok: false, reason: 'not-found' }
     }
 }

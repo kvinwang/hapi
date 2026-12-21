@@ -4,7 +4,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { AccessTokenStore } from './accessTokenStore'
-import { AnonymousMachineStore, createAnonymousMachinesTable } from './anonymousMachineStore'
+import { AnonymousMachineStore, addAnonymousMachineMetadata, createAnonymousMachinesTable } from './anonymousMachineStore'
 import { ApiKeyStore } from './apiKeyStore'
 import { CredentialStore } from './credentialStore'
 import { safeJsonParse } from './json'
@@ -52,7 +52,7 @@ export { VoiceUsageStore, type VoiceUsageBucket } from './voiceUsageStore'
 export { SessionGrantStore, type StoredSessionGrant } from './sessionGrantStore'
 export { isThreadGuestGrantUsable, type StoredThreadGuestGrant } from './threadStore'
 
-const SCHEMA_VERSION: number = 41
+const SCHEMA_VERSION: number = 42
 const REQUIRED_TABLES = [
     'sessions',
     'session_tags',
@@ -469,6 +469,13 @@ export class Store {
             return
         }
 
+        if (currentVersion === 41) {
+            addAnonymousMachineMetadata(this.db)
+            this.setUserVersion(42)
+            this.initSchema()
+            return
+        }
+
         if (currentVersion !== SCHEMA_VERSION) {
             throw this.buildSchemaMismatchError(currentVersion)
         }
@@ -489,6 +496,7 @@ export class Store {
         createVoiceUsageTable(this.db)
         addVoiceUsageResponses(this.db)
         createAnonymousMachinesTable(this.db)
+        addAnonymousMachineMetadata(this.db)
         this.db.exec(`
             CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY,

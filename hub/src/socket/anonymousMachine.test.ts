@@ -342,10 +342,24 @@ describe('anonymous happier connections', () => {
             clientType: 'machine-scoped',
             machineId: mid,
             secret,
-            metadata: { host: 'tofu-box' }
+            metadata: { host: 'tofu-box', displayName: 'tofu-guest' }
         })
         await waitEvent(reconnected, 'hub:hello')
         expect(hub.socketServer.anonymousMachines.count()).toBe(1)
+
+        // Disconnect again: machine remains listed as offline with persisted metadata and can be deleted
+        reconnected.disconnect()
+        await new Promise((r) => setTimeout(r, 50))
+        const managedAfter = hub.socketServer.anonymousMachines.listAsManagedMachines()
+        expect(managedAfter).toHaveLength(1)
+        expect(managedAfter[0]).toMatchObject({
+            id: mid,
+            active: false,
+            anonymous: true,
+            metadata: expect.objectContaining({ host: 'tofu-box', displayName: 'tofu-guest' })
+        })
+        expect(hub.socketServer.anonymousMachines.deleteOffline(mid)).toEqual({ ok: true })
+        expect(hub.socketServer.anonymousMachines.listAsManagedMachines()).toEqual([])
     })
 
     it('prevents anonymous clients from accessing or hijacking other resources', async () => {

@@ -109,7 +109,7 @@ function registerAnonymousCliHandlers(socket: CliSocketWithData, deps: CliHandle
         return
     }
 
-    if (!store.anonymousMachines.registerOrVerify(machineId, secret, anonymousMachines.activeMachineIds())) {
+    if (!store.anonymousMachines.registerOrVerify(machineId, secret, metadata, anonymousMachines.activeMachineIds())) {
         socket.emit('error', { message: 'Invalid anonymous machine secret', code: 'access-denied', scope: 'machine', id: machineId })
         socket.disconnect(true)
         return

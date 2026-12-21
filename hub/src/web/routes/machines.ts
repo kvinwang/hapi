@@ -67,19 +67,7 @@ export function createMachinesRoutes(
                     notes: m.notes,
                 }
             })
-            const anonMachines = (anonymousMachines?.list() ?? []).map((entry) => ({
-                id: entry.machineId,
-                namespace: 'anonymous',
-                active: true,
-                activeAt: entry.activeAt,
-                createdAt: entry.createdAt,
-                updatedAt: entry.activeAt,
-                metadata: entry.metadata,
-                apiKeyId: null,
-                apiKeyName: null,
-                notes: null,
-                anonymous: true as const,
-            }))
+            const anonMachines = anonymousMachines?.listAsManagedMachines() ?? []
             return c.json({ machines: [...machines, ...anonMachines] })
         }
 
@@ -112,6 +100,13 @@ export function createMachinesRoutes(
             if (engine.getMachine(machineId)) {
                 return c.json({ error: 'Machine access denied' }, 403)
             }
+            const anonDelete = anonymousMachines?.deleteOffline(machineId)
+            if (anonDelete?.ok) {
+                return c.json({ ok: true })
+            }
+            if (anonDelete?.reason === 'active') {
+                return c.json({ error: 'Cannot delete active machine. Wait for it to go offline first.' }, 409)
+            }
             return c.json({ error: 'Machine not found' }, 404)
         }
 
@@ -137,6 +132,13 @@ export function createMachinesRoutes(
         if (!machine) {
             if (engine.getMachine(machineId)) {
                 return c.json({ error: 'Machine access denied' }, 403)
+            }
+            const anonDelete = anonymousMachines?.deleteOffline(machineId)
+            if (anonDelete?.ok) {
+                return c.json({ ok: true })
+            }
+            if (anonDelete?.reason === 'active') {
+                return c.json({ error: 'Cannot delete active machine. Wait for it to go offline first.' }, 409)
             }
             return c.json({ error: 'Machine not found' }, 404)
         }
@@ -167,6 +169,13 @@ export function createMachinesRoutes(
         if (!machine) {
             if (engine.getMachine(machineId)) {
                 return c.json({ error: 'Machine access denied' }, 403)
+            }
+            const anonDelete = anonymousMachines?.deleteOffline(machineId)
+            if (anonDelete?.ok) {
+                return c.json({ ok: true })
+            }
+            if (anonDelete?.reason === 'active') {
+                return c.json({ error: 'Cannot delete active machine. Wait for it to go offline first.' }, 409)
             }
             return c.json({ error: 'Machine not found' }, 404)
         }
