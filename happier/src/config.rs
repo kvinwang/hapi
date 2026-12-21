@@ -197,6 +197,8 @@ struct Settings {
     cli_api_token: Option<String>,
     #[serde(rename = "apiUrl", skip_serializing_if = "Option::is_none")]
     api_url: Option<String>,
+    #[serde(rename = "publicUrl", skip_serializing_if = "Option::is_none")]
+    public_url: Option<String>,
     #[serde(rename = "machineName", skip_serializing_if = "Option::is_none")]
     machine_name: Option<String>,
     // Preserve unknown fields
@@ -281,11 +283,12 @@ pub fn load() -> Result<Config, Box<dyn std::error::Error>> {
     let hapi_home = hapi_home();
     let mut settings = read_settings(&hapi_home);
 
-    // Resolve API URL: cli > env > settings > default
+    // Resolve API URL: cli > env > settings.apiUrl > settings.publicUrl > default
     let api_url = cli
         .api_url
         .or_else(|| non_empty_trimmed(std::env::var("HAPI_API_URL").ok()))
         .or_else(|| non_empty_trimmed(settings.api_url.clone()))
+        .or_else(|| non_empty_trimmed(settings.public_url.clone()))
         .unwrap_or_else(|| "http://localhost:3006".to_string());
     let api_url = normalize_api_url(&api_url)?;
 

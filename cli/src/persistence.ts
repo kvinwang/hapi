@@ -17,10 +17,12 @@ interface Settings {
   machineIdConfirmedByServer?: boolean
   runnerAutoStartWhenRunningHappy?: boolean
   cliApiToken?: string
-  // API URL for server connections (priority: env HAPI_API_URL > this > default)
+  // API URL for server connections (priority: env HAPI_API_URL > this > serverUrl > publicUrl > default)
   apiUrl?: string
   // Legacy field name (for migration, read-only)
   serverUrl?: string
+  // Hub public URL (fallback when apiUrl is not set)
+  publicUrl?: string
   // Display name for this machine (priority: env HAPI_MACHINE_NAME > this)
   machineName?: string
 }

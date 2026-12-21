@@ -20,7 +20,7 @@ export async function initializeApiUrl(): Promise<void> {
         return
     }
 
-    // 2. Read from settings file (new name first, then legacy)
+    // 2. Read from settings file (apiUrl > legacy serverUrl > publicUrl)
     const settings = await readSettings()
     if (settings.apiUrl) {
         configuration._setApiUrl(settings.apiUrl)
@@ -29,6 +29,10 @@ export async function initializeApiUrl(): Promise<void> {
     if (settings.serverUrl) {
         // Migrate from legacy field name
         configuration._setApiUrl(settings.serverUrl)
+        return
+    }
+    if (settings.publicUrl) {
+        configuration._setApiUrl(settings.publicUrl)
         return
     }
 
