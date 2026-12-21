@@ -1,3 +1,4 @@
+import axios from 'axios'
 import packageJson from '../../package.json'
 import { ensureRuntimeAssets } from '@/runtime/assets'
 import { isBunCompiled } from '@/projectPath'
@@ -24,6 +25,10 @@ export async function runCli(): Promise<void> {
     if (isBunCompiled()) {
         process.env.DEV = 'false'
     }
+
+    // Use the fetch adapter so axios does not route through proxy-from-env's
+    // deprecated url.parse() (DEP0169) in compiled Bun binaries.
+    axios.defaults.adapter = 'fetch'
 
     const { command, context } = resolveCommand(args)
 
