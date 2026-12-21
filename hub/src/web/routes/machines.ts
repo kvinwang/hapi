@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { Store } from '../../store'
 import type { SyncEngine } from '../../sync/syncEngine'
+import type { AnonymousMachineRegistry } from '../../socket/anonymousMachineRegistry'
 import type { WebAppEnv } from '../middleware/auth'
 import { requireMachine } from './guards'
 import { hasPermission } from '../../auth/permissions'
@@ -22,7 +23,11 @@ const pathsExistsSchema = z.object({
     paths: z.array(z.string().min(1)).max(1000)
 })
 
-export function createMachinesRoutes(getSyncEngine: () => SyncEngine | null, store: Store): Hono<WebAppEnv> {
+export function createMachinesRoutes(
+    getSyncEngine: () => SyncEngine | null,
+    store: Store,
+    anonymousMachines?: AnonymousMachineRegistry
+): Hono<WebAppEnv> {
     const app = new Hono<WebAppEnv>()
 
     app.get('/machines', (c) => {
@@ -62,7 +67,20 @@ export function createMachinesRoutes(getSyncEngine: () => SyncEngine | null, sto
                     notes: m.notes,
                 }
             })
-            return c.json({ machines })
+            const anonMachines = (anonymousMachines?.list() ?? []).map((entry) => ({
+                id: entry.machineId,
+                namespace: 'anonymous',
+                active: true,
+                activeAt: entry.activeAt,
+                createdAt: entry.createdAt,
+                updatedAt: entry.activeAt,
+                metadata: entry.metadata,
+                apiKeyId: null,
+                apiKeyName: null,
+                notes: null,
+                anonymous: true as const,
+            }))
+            return c.json({ machines: [...machines, ...anonMachines] })
         }
 
         const wantAll = c.req.query('all') === 'true'

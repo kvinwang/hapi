@@ -130,6 +130,7 @@ function MachineRow(props: {
             )}
 
             {/* Notes */}
+            {!machine.anonymous && (
             <div className="mt-1.5">
                 {editingNotes ? (
                     <div className="flex items-center gap-1">
@@ -164,10 +165,15 @@ function MachineRow(props: {
                     </button>
                 )}
             </div>
+            )}
 
             <div className="mt-2 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                    {machine.apiKeyId ? (
+                    {machine.anonymous ? (
+                        <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-amber-500/15 text-amber-400">
+                            {t('settings.machines.anonymous')}
+                        </span>
+                    ) : machine.apiKeyId ? (
                         <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/15 text-blue-400" title={t('settings.machines.apiKeyId', { id: machine.apiKeyId })}>
                             {machine.apiKeyName ?? machine.apiKeyId.slice(0, 8)}
                         </span>

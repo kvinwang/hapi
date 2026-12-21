@@ -93,6 +93,7 @@ export type ManagedMachine = {
     apiKeyId: string | null
     apiKeyName: string | null
     notes: string | null
+    anonymous?: boolean
 }
 
 export type ManagedMachinesResponse = { machines: ManagedMachine[] }

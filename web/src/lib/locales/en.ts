@@ -1077,6 +1077,7 @@ export default {
   'settings.machines.addNote': 'Add note…',
   'settings.machines.apiKeyId': 'API key ID: {id}',
   'settings.machines.unbound': 'unbound',
+  'settings.machines.anonymous': 'anonymous',
   'settings.machines.created': 'created {time}',
   'settings.machines.unbind': 'Unbind',
   'settings.machines.unbindTitle': 'Unbind API key',

@@ -1077,6 +1077,7 @@ export default {
   'settings.machines.addNote': '添加备注…',
   'settings.machines.apiKeyId': 'API 密钥 ID：{id}',
   'settings.machines.unbound': '未绑定',
+  'settings.machines.anonymous': '匿名',
   'settings.machines.created': '{time}创建',
   'settings.machines.unbind': '解绑',
   'settings.machines.unbindTitle': '解绑 API 密钥',
