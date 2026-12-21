@@ -31,9 +31,12 @@ async function resolveMachineId(input: string): Promise<string> {
     // Treat as hostname or displayName — look up via API
     const api = await ApiClient.create()
     const machines = await api.listMachines()
-    const matches = machines.filter(m =>
+    const allMatches = machines.filter(m =>
         m.metadata?.host === input || m.metadata?.displayName === input
     )
+    // Prefer authenticated machines over anonymous machines when names collide
+    const nonAnonMatches = allMatches.filter(m => !m.anonymous)
+    const matches = nonAnonMatches.length > 0 ? nonAnonMatches : allMatches
 
     if (matches.length === 0) {
         console.error(`No machine found matching "${input}"`)

@@ -101,7 +101,7 @@ pub async fn run(
     client: SocketClient,
     machine_id: String,
     api_url: String,
-    token: String,
+    mut token: String,
     data_dir: String,
 ) {
     let mut tunnels: HashMap<String, TunnelHandle> = HashMap::new();
@@ -171,9 +171,21 @@ pub async fn run(
                             log::warn!("Failed to send RPC ack: {}", e);
                         }
                     }
-                    SocketEvent::HubHello { ws_pool } => {
+                    SocketEvent::HubHello {
+                        ws_pool,
+                        anonymous_tunnel_token,
+                        anonymous_machine_id,
+                    } => {
                         log::info!("Hub hello: wsPool={}", ws_pool);
-                        if ws_pool && !pool_active {
+                        if let Some(anon_token) = anonymous_tunnel_token {
+                            token = anon_token;
+                        }
+                        if let Some(anon_mid) = anonymous_machine_id {
+                            log::info!("Anonymous tunnel ready! Connect from an authorized CLI:");
+                            log::info!("  SSH:     hapi ssh {}", anon_mid);
+                            log::info!("  Forward: hapi connect {} <port>", anon_mid);
+                        }
+                        if ws_pool && !pool_active && !token.is_empty() {
                             pool_active = true;
                             spawn_pool_ws(
                                 &api_url,
@@ -795,7 +807,10 @@ async fn write_loop(
 // ── URL builders ───────────────────────────────────────────────────────
 
 fn build_pool_ws_url(api_url: &str, token: &str, machine_id: &str) -> Option<String> {
-    let base = api_url.replace("http", "ws");
+    if token.is_empty() {
+        return None;
+    }
+    let base = api_url.replacen("http", "ws", 1);
     let mut url = url::Url::parse(&format!("{}/tunnel/pool", base)).ok()?;
     url.query_pairs_mut()
         .append_pair("token", token)
@@ -804,7 +819,10 @@ fn build_pool_ws_url(api_url: &str, token: &str, machine_id: &str) -> Option<Str
 }
 
 fn build_tunnel_ws_url(api_url: &str, tunnel_id: &str, token: &str) -> Option<String> {
-    let base = api_url.replace("http", "ws");
+    if token.is_empty() {
+        return None;
+    }
+    let base = api_url.replacen("http", "ws", 1);
     let mut url = url::Url::parse(&format!("{}/tunnel/ws/{}", base, tunnel_id)).ok()?;
     url.query_pairs_mut()
         .append_pair("token", token)

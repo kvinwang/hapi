@@ -4,6 +4,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { AccessTokenStore } from './accessTokenStore'
+import { AnonymousMachineStore, createAnonymousMachinesTable } from './anonymousMachineStore'
 import { ApiKeyStore } from './apiKeyStore'
 import { CredentialStore } from './credentialStore'
 import { safeJsonParse } from './json'
@@ -35,6 +36,7 @@ export type {
     VersionedUpdateResult
 } from './types'
 export { AccessTokenStore } from './accessTokenStore'
+export { AnonymousMachineStore, type StoredAnonymousMachine } from './anonymousMachineStore'
 export { ApiKeyStore } from './apiKeyStore'
 export { CredentialStore } from './credentialStore'
 export { MachineStore } from './machineStore'
@@ -50,11 +52,12 @@ export { VoiceUsageStore, type VoiceUsageBucket } from './voiceUsageStore'
 export { SessionGrantStore, type StoredSessionGrant } from './sessionGrantStore'
 export { isThreadGuestGrantUsable, type StoredThreadGuestGrant } from './threadStore'
 
-const SCHEMA_VERSION: number = 40
+const SCHEMA_VERSION: number = 41
 const REQUIRED_TABLES = [
     'sessions',
     'session_tags',
     'machines',
+    'anonymous_machines',
     'messages',
     'message_fts_migration',
     'users',
@@ -82,6 +85,7 @@ export class Store {
     private readonly dbPath: string
 
     readonly accessTokens: AccessTokenStore
+    readonly anonymousMachines: AnonymousMachineStore
     readonly apiKeys: ApiKeyStore
     readonly credentials: CredentialStore
     readonly sessions: SessionStore
@@ -133,6 +137,7 @@ export class Store {
         }
 
         this.accessTokens = new AccessTokenStore(this.db)
+        this.anonymousMachines = new AnonymousMachineStore(this.db)
         this.apiKeys = new ApiKeyStore(this.db)
         this.credentials = new CredentialStore(this.db)
         this.sessions = new SessionStore(this.db)
@@ -457,6 +462,13 @@ export class Store {
             return
         }
 
+        if (currentVersion === 40) {
+            createAnonymousMachinesTable(this.db)
+            this.setUserVersion(41)
+            this.initSchema()
+            return
+        }
+
         if (currentVersion !== SCHEMA_VERSION) {
             throw this.buildSchemaMismatchError(currentVersion)
         }
@@ -476,6 +488,7 @@ export class Store {
         moveAutoNotifyToMembers(this.db)
         createVoiceUsageTable(this.db)
         addVoiceUsageResponses(this.db)
+        createAnonymousMachinesTable(this.db)
         this.db.exec(`
             CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY,

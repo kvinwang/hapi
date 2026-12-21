@@ -4,6 +4,7 @@ use std::time::Duration;
 
 pub async fn register_machine(
     config: &Config,
+    token: &str,
     metadata: &MachineMetadata,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let client = reqwest::Client::builder()
@@ -24,7 +25,7 @@ pub async fn register_machine(
     for attempt in 1..=max_attempts {
         match client
             .post(&url)
-            .header("Authorization", format!("Bearer {}", config.token))
+            .header("Authorization", format!("Bearer {}", token))
             .json(&body)
             .send()
             .await

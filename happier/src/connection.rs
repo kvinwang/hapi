@@ -3,6 +3,7 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 use crate::config::Config;
+use crate::metadata::MachineMetadata;
 use crate::socket::SocketClient;
 
 /// Events forwarded from Socket.IO to the main loop.
@@ -27,6 +28,8 @@ pub enum SocketEvent {
     },
     HubHello {
         ws_pool: bool,
+        anonymous_tunnel_token: Option<String>,
+        anonymous_machine_id: Option<String>,
     },
     Replaced {
         reason: String,
@@ -36,18 +39,36 @@ pub enum SocketEvent {
 
 pub async fn connect(
     config: &Config,
+    metadata: &MachineMetadata,
     event_tx: mpsc::Sender<SocketEvent>,
 ) -> Result<SocketClient, Box<dyn std::error::Error>> {
     let username = std::env::var("USER")
         .or_else(|_| std::env::var("LOGNAME"))
         .unwrap_or_else(|_| "unknown".to_string());
-    let auth = json!({
-        "token": config.token,
-        "clientType": "machine-scoped",
-        "machineId": config.machine_id,
-        "username": username,
-        "capabilities": { "wsTunnel": true, "builtinSsh": true },
-    });
+    let auth = if config.anonymous {
+        json!({
+            "anonymous": true,
+            "clientType": "machine-scoped",
+            "machineId": config.machine_id,
+            "secret": config.anonymous_secret.as_deref().unwrap_or(""),
+            "username": username,
+            "metadata": {
+                "host": metadata.host,
+                "platform": metadata.platform,
+                "happyCliVersion": metadata.happy_cli_version,
+                "displayName": metadata.display_name,
+            },
+            "capabilities": { "wsTunnel": true, "builtinSsh": true },
+        })
+    } else {
+        json!({
+            "token": config.token.as_deref().unwrap_or(""),
+            "clientType": "machine-scoped",
+            "machineId": config.machine_id,
+            "username": username,
+            "capabilities": { "wsTunnel": true, "builtinSsh": true },
+        })
+    };
 
     let tx = event_tx.clone();
     let client = SocketClient::connect(
@@ -104,7 +125,15 @@ pub async fn connect(
                 "hub:hello" => {
                     let caps = &data["capabilities"];
                     let ws_pool = caps["wsPool"].as_bool().unwrap_or(false);
-                    SocketEvent::HubHello { ws_pool }
+                    let anon = &data["anonymous"];
+                    let anonymous_tunnel_token =
+                        anon["tunnelToken"].as_str().map(|s| s.to_string());
+                    let anonymous_machine_id = anon["machineId"].as_str().map(|s| s.to_string());
+                    SocketEvent::HubHello {
+                        ws_pool,
+                        anonymous_tunnel_token,
+                        anonymous_machine_id,
+                    }
                 }
                 "replaced" => {
                     let reason = data["reason"]

@@ -46,6 +46,7 @@ import type { Server as SocketEngine } from '@socket.io/bun-engine'
 import type { WebSocketData } from '@socket.io/bun-engine'
 import { type TunnelRelay, type TunnelWsData, type PoolWsData } from './tunnelRelay'
 import type { TunnelRegistry } from '../socket/tunnelRegistry'
+import { MAX_ANONYMOUS_POOL_WS, type AnonymousMachineRegistry } from '../socket/anonymousMachineRegistry'
 import type { AuthService as AuthServiceType } from '../auth/authService'
 import { createLiteRoutes } from './lite/routes'
 import { loadEmbeddedAssetMap, type EmbeddedWebAsset } from './embeddedAssets'
@@ -207,6 +208,7 @@ function createWebApp(options: {
     relayMode?: boolean
     officialWebUrl?: string
     lobstearService?: LobstearService | null
+    anonymousMachines?: AnonymousMachineRegistry
 }): Hono<WebAppEnv> {
     const app = new Hono<WebAppEnv>()
 
@@ -283,7 +285,7 @@ function createWebApp(options: {
 
     const filesDir = join(configuration.dataDir, 'files')
     const inspect = new InspectBroker(options.getSseManager)
-    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir, inspect))
+    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir, inspect, options.anonymousMachines))
 
     app.route('/api', createAuthRoutes(options.store, options.authService))
     app.route('/api', createBindRoutes(options.store, options.authService))
@@ -460,6 +462,7 @@ export async function startWebServer(options: {
     socketEngine: SocketEngine
     tunnelRegistry: TunnelRegistry
     tunnelRelay: TunnelRelay
+    anonymousMachines?: AnonymousMachineRegistry
     socketIo: import('socket.io').Server
     corsOrigins?: string[]
     relayMode?: boolean
@@ -480,7 +483,8 @@ export async function startWebServer(options: {
         embeddedAssetMap,
         relayMode: options.relayMode,
         officialWebUrl: options.officialWebUrl,
-        lobstearService: options.lobstearService
+        lobstearService: options.lobstearService,
+        anonymousMachines: options.anonymousMachines
     })
 
     const socketHandler = options.socketEngine.handler()
@@ -544,7 +548,20 @@ export async function startWebServer(options: {
 
                 const authResult = options.authService.authenticateCliToken(token)
                 if (!authResult) {
-                    return new Response('Unauthorized', { status: 401 })
+                    const anon = options.anonymousMachines?.verifyTunnelToken(machineId, token)
+                    if (!anon) {
+                        return new Response('Unauthorized', { status: 401 })
+                    }
+                    if (tunnelRelay.getPoolCount(machineId) >= MAX_ANONYMOUS_POOL_WS) {
+                        return new Response('Too many pool connections', { status: 429 })
+                    }
+                    const upgraded = server.upgrade(req, {
+                        data: { _tunnel: true, _pool: true, machineId, tunnelId: null } as PoolWsData
+                    })
+                    if (!upgraded) {
+                        return new Response('WebSocket upgrade failed', { status: 500 })
+                    }
+                    return undefined as unknown as Response
                 }
 
                 const upgraded = server.upgrade(req, {
@@ -568,7 +585,24 @@ export async function startWebServer(options: {
 
                 const authResult = options.authService.authenticateCliToken(token)
                 if (!authResult) {
-                    return new Response('Unauthorized', { status: 401 })
+                    if (role !== 'runner') {
+                        return new Response('Unauthorized', { status: 401 })
+                    }
+                    const entry = options.tunnelRegistry.get(tunnelId)
+                    if (!entry) {
+                        return new Response('Unauthorized', { status: 401 })
+                    }
+                    const anon = options.anonymousMachines?.verifyTunnelToken(entry.machineId, token)
+                    if (!anon || anon.socketId !== entry.runnerSocketId) {
+                        return new Response('Unauthorized', { status: 401 })
+                    }
+                    const upgraded = server.upgrade(req, {
+                        data: { _tunnel: true as const, tunnelId, role: 'runner' } as TunnelWsData
+                    })
+                    if (!upgraded) {
+                        return new Response('WebSocket upgrade failed', { status: 500 })
+                    }
+                    return undefined as unknown as Response
                 }
 
                 const entry = options.tunnelRegistry.get(tunnelId)

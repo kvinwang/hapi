@@ -12,6 +12,14 @@ import type { SyncEvent } from '../sync/syncEngine'
 import { TerminalRegistry } from './terminalRegistry'
 import { TunnelRegistry } from './tunnelRegistry'
 import { TunnelRelay } from '../web/tunnelRelay'
+import {
+    ANONYMOUS_MACHINE_ID_RE,
+    AnonymousMachineRegistry,
+    DEFAULT_ANONYMOUS_MACHINE_QUOTA,
+    hasRegisteredMachineNameConflict,
+    parseAnonymousSecret,
+    sanitizeAnonymousMetadata
+} from './anonymousMachineRegistry'
 import type { CliSocketWithData, SocketData, SocketServer, SocketWithData } from './socketTypes'
 import { SessionConnections } from './sessionConnections'
 
@@ -31,6 +39,7 @@ export type SocketServerDeps = {
     store: Store
     authService: AuthService
     corsOrigins?: string[]
+    anonymousMachineQuota?: number
     getSession?: (sessionId: string) => { active: boolean; namespace: string } | null
     onWebappEvent?: (event: SyncEvent) => void
     onSessionAlive?: (payload: { sid: string; time: number; thinking?: boolean; mode?: 'local' | 'remote' }) => void
@@ -44,6 +53,7 @@ export function createSocketServer(deps: SocketServerDeps): {
     rpcRegistry: RpcRegistry
     tunnelRegistry: TunnelRegistry
     tunnelRelay: TunnelRelay
+    anonymousMachines: AnonymousMachineRegistry
 } {
     const corsOrigins = (deps.corsOrigins ?? configuration.corsOrigins)
         .filter(o => o !== '*')
@@ -72,6 +82,7 @@ export function createSocketServer(deps: SocketServerDeps): {
 
     const rpcRegistry = new RpcRegistry()
     const sessionConnections = new SessionConnections()
+    const anonymousMachines = new AnonymousMachineRegistry(deps.anonymousMachineQuota ?? DEFAULT_ANONYMOUS_MACHINE_QUOTA)
     const idleTimeoutMs = resolveEnvNumber('HAPI_TERMINAL_IDLE_TIMEOUT_MS', DEFAULT_IDLE_TIMEOUT_MS)
     const maxTerminals = resolveEnvNumber('HAPI_TERMINAL_MAX_TERMINALS', DEFAULT_MAX_TERMINALS)
     const maxTerminalsPerSocket = maxTerminals
@@ -120,8 +131,48 @@ export function createSocketServer(deps: SocketServerDeps): {
 
     cliNs.use((socket, next) => {
         const auth = socket.handshake.auth as Record<string, unknown> | undefined
-        const token = typeof auth?.token === 'string' ? auth.token : null
+        const token = typeof auth?.token === 'string' && auth.token.length > 0 ? auth.token : null
         if (!token) {
+            if (auth?.anonymous === true) {
+                if (anonymousMachines.quota <= 0) {
+                    return next(new Error('Anonymous connections are disabled'))
+                }
+                if (auth.clientType !== 'machine-scoped') {
+                    return next(new Error('Anonymous connections only support machine-scoped clients'))
+                }
+                const machineId = typeof auth.machineId === 'string' ? auth.machineId : ''
+                if (!ANONYMOUS_MACHINE_ID_RE.test(machineId)) {
+                    return next(new Error('Invalid machine ID'))
+                }
+                const secret = parseAnonymousSecret(auth.secret)
+                if (!secret) {
+                    return next(new Error('Anonymous machine secret is required (32-256 characters)'))
+                }
+                if (deps.store.machines.getMachine(machineId)) {
+                    return next(new Error('Machine ID unavailable'))
+                }
+                const secretCheck = deps.store.anonymousMachines.canAuthenticate(machineId, secret)
+                if (!secretCheck.ok) {
+                    return next(new Error('Invalid anonymous machine secret'))
+                }
+                const activeAnonymous = anonymousMachines.get(machineId)
+                if (!activeAnonymous && (cliNs.adapter.rooms.get(`machine:${machineId}`)?.size ?? 0) > 0) {
+                    return next(new Error('Machine ID unavailable'))
+                }
+                const metadata = sanitizeAnonymousMetadata(auth.metadata)
+                const conflictingName = hasRegisteredMachineNameConflict(deps.store.machines.getMachines(), metadata)
+                if (conflictingName) {
+                    return next(new Error(`Machine name "${conflictingName}" conflicts with a registered machine`))
+                }
+                if (!activeAnonymous && anonymousMachines.count() >= anonymousMachines.quota) {
+                    return next(new Error('Anonymous machine quota exceeded'))
+                }
+                socket.data.anonymous = true
+                socket.data.anonymousMachineId = machineId
+                socket.data.anonymousSecret = secret
+                socket.data.permissions = []
+                return next()
+            }
             return next(new Error('Invalid token'))
         }
         const result = deps.authService.authenticateCliToken(token)
@@ -141,6 +192,7 @@ export function createSocketServer(deps: SocketServerDeps): {
         terminalRegistry,
         tunnelRegistry,
         tunnelRelay,
+        anonymousMachines,
         sessionConnections,
         onSessionAlive: deps.onSessionAlive,
         onSessionEnd: deps.onSessionEnd,
@@ -196,5 +248,5 @@ export function createSocketServer(deps: SocketServerDeps): {
         })
     }
 
-    return { io, engine, rpcRegistry, tunnelRegistry, tunnelRelay }
+    return { io, engine, rpcRegistry, tunnelRegistry, tunnelRelay, anonymousMachines }
 }

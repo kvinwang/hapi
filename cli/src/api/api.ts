@@ -255,7 +255,8 @@ export class ApiClient {
                 metadataVersion: raw.metadataVersion,
                 runnerState,
                 runnerStateVersion: raw.runnerStateVersion,
-                notes: raw.notes ?? null
+                notes: raw.notes ?? null,
+                ...(raw.anonymous ? { anonymous: true } : {})
             }
         })
     }

@@ -43,8 +43,9 @@ export const machinesCommand: CommandDefinition = {
                 : chalk.red('unknown')
 
             const localTag = isLocal ? chalk.magenta(' (this machine)') : ''
+            const anonTag = machine.anonymous ? chalk.yellow(' [anonymous]') : ''
             const notes = machine.notes ? chalk.cyan(` [${machine.notes}]`) : ''
-            console.log(`${status}  ${chalk.bold(machine.id)}  ${label}  ${chalk.gray(platform)}  ${versionStr}${notes}${localTag}`)
+            console.log(`${status}  ${chalk.bold(machine.id)}  ${label}  ${chalk.gray(platform)}  ${versionStr}${anonTag}${notes}${localTag}`)
         }
     }
 }

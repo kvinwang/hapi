@@ -4,6 +4,11 @@ import type { RpcRegistry } from '../../rpcRegistry'
 import type { SyncEvent } from '../../../sync/syncEngine'
 import type { TerminalRegistry } from '../../terminalRegistry'
 import type { TunnelRegistry } from '../../tunnelRegistry'
+import {
+    hasRegisteredMachineNameConflict,
+    sanitizeAnonymousMetadata,
+    type AnonymousMachineRegistry
+} from '../../anonymousMachineRegistry'
 import type { CliSocketWithData, SocketServer } from '../../socketTypes'
 import type { AccessErrorReason, AccessResult } from './types'
 import { hasPermission } from '../../../auth/permissions'
@@ -41,6 +46,7 @@ export type CliHandlersDeps = {
     terminalRegistry: TerminalRegistry
     tunnelRegistry: TunnelRegistry
     tunnelRelay: TunnelRelay
+    anonymousMachines?: AnonymousMachineRegistry
     sessionConnections: SessionConnections
     onSessionAlive?: (payload: SessionAlivePayload) => void
     onSessionEnd?: (payload: SessionEndPayload) => void
@@ -48,8 +54,167 @@ export type CliHandlersDeps = {
     onWebappEvent?: (event: SyncEvent) => void
 }
 
+function registerAnonymousCliHandlers(socket: CliSocketWithData, deps: CliHandlersDeps): void {
+    const { io, store, tunnelRegistry, tunnelRelay, anonymousMachines } = deps
+    const cliNamespace = io.of('/cli')
+    const machineId = socket.data.anonymousMachineId
+    const secret = socket.data.anonymousSecret
+    delete socket.data.anonymousSecret
+
+    if (!anonymousMachines || !machineId || !secret) {
+        socket.emit('error', { message: 'Anonymous connections are unavailable' })
+        socket.disconnect(true)
+        return
+    }
+
+    if (store.machines.getMachine(machineId)) {
+        socket.emit('error', { message: 'Machine ID unavailable', code: 'access-denied', scope: 'machine', id: machineId })
+        socket.disconnect(true)
+        return
+    }
+
+    const activeAnonymous = anonymousMachines.get(machineId)
+    if (!activeAnonymous && (cliNamespace.adapter.rooms.get(`machine:${machineId}`)?.size ?? 0) > 0) {
+        socket.emit('error', { message: 'Machine ID unavailable', code: 'access-denied', scope: 'machine', id: machineId })
+        socket.disconnect(true)
+        return
+    }
+
+    const auth = socket.handshake.auth as Record<string, unknown> | undefined
+    const metadata = sanitizeAnonymousMetadata(auth?.metadata)
+    const conflictingName = hasRegisteredMachineNameConflict(store.machines.getMachines(), metadata)
+    if (conflictingName) {
+        socket.emit('error', {
+            message: `Machine name "${conflictingName}" conflicts with a registered machine`,
+            code: 'access-denied',
+            scope: 'machine',
+            id: machineId
+        })
+        socket.disconnect(true)
+        return
+    }
+
+    if (!store.anonymousMachines.canAuthenticate(machineId, secret).ok) {
+        socket.emit('error', { message: 'Invalid anonymous machine secret', code: 'access-denied', scope: 'machine', id: machineId })
+        socket.disconnect(true)
+        return
+    }
+
+    if (!activeAnonymous && anonymousMachines.count() >= anonymousMachines.quota) {
+        const message = anonymousMachines.quota <= 0
+            ? 'Anonymous connections are disabled'
+            : 'Anonymous machine quota exceeded'
+        socket.emit('error', { message })
+        socket.disconnect(true)
+        return
+    }
+
+    if (!store.anonymousMachines.registerOrVerify(machineId, secret, anonymousMachines.activeMachineIds())) {
+        socket.emit('error', { message: 'Invalid anonymous machine secret', code: 'access-denied', scope: 'machine', id: machineId })
+        socket.disconnect(true)
+        return
+    }
+
+    const username = typeof auth?.username === 'string' && auth.username.trim()
+        ? auth.username.trim().slice(0, 64)
+        : undefined
+
+    const registration = anonymousMachines.register({
+        machineId,
+        socketId: socket.id,
+        metadata,
+        username,
+        replaceExisting: true
+    })
+
+    if (!registration.ok) {
+        const message = registration.reason === 'quota-exceeded'
+            ? 'Anonymous machine quota exceeded'
+            : registration.reason === 'disabled'
+                ? 'Anonymous connections are disabled'
+                : 'Machine ID unavailable'
+        socket.emit('error', { message })
+        socket.disconnect(true)
+        return
+    }
+
+    if (registration.replacedSocketId && registration.replacedSocketId !== socket.id) {
+        const existingSocket = cliNamespace.sockets.get(registration.replacedSocketId)
+        tunnelRelay.removeAllPoolWs(machineId)
+        if (existingSocket) {
+            void existingSocket.leave(`machine:${machineId}`)
+            existingSocket.emit('replaced', { reason: 'Another runner connected for this machine' })
+            existingSocket.disconnect(true)
+        }
+    }
+
+    socket.join(`machine:${machineId}`)
+    if (username) {
+        ;(socket.data as any).username = username
+    }
+
+    socket.emit('hub:hello', {
+        capabilities: { wsPool: true },
+        anonymous: {
+            machineId,
+            tunnelToken: registration.entry.tunnelToken
+        }
+    })
+
+    // Anonymous runners can ONLY serve inbound tunnels to their own machine.
+    registerTunnelHandlers(socket, {
+        tunnelRegistry,
+        tunnelRelay,
+        cliNamespace,
+        resolveMachineAccess: () => ({ ok: false, reason: 'access-denied' }),
+        emitAccessError: () => {},
+        runnerOnly: true
+    })
+
+    socket.on('machine-alive', (data: MachineAlivePayload) => {
+        if (!data || data.machineId !== machineId || typeof data.time !== 'number') {
+            return
+        }
+        anonymousMachines.touch(machineId, data.time)
+    })
+
+    socket.on('machine-update-state', (data, cb) => {
+        if (!data || data.machineId !== machineId) {
+            cb({ result: 'error', reason: 'access-denied' })
+            return
+        }
+        anonymousMachines.touch(machineId)
+        cb({ result: 'success', version: 1, runnerState: null })
+    })
+
+    socket.on('ping', (callback: () => void) => {
+        callback()
+    })
+
+    let cleanedUp = false
+    const cleanup = () => {
+        if (cleanedUp) return
+        cleanedUp = true
+        const removed = anonymousMachines.unregisterBySocketId(socket.id)
+        cleanupTunnelHandlers(socket, { tunnelRegistry, tunnelRelay, cliNamespace })
+        if (removed) {
+            tunnelRelay.removeAllPoolWs(machineId)
+        }
+    }
+
+    socket.on('disconnect', cleanup)
+    if (!socket.connected) {
+        cleanup()
+    }
+}
+
 export function registerCliHandlers(socket: CliSocketWithData, deps: CliHandlersDeps): void {
-    const { io, store, rpcRegistry, terminalRegistry, tunnelRegistry, tunnelRelay, sessionConnections, onSessionAlive, onSessionEnd, onMachineAlive, onWebappEvent } = deps
+    if (socket.data.anonymous) {
+        registerAnonymousCliHandlers(socket, deps)
+        return
+    }
+
+    const { io, store, rpcRegistry, terminalRegistry, tunnelRegistry, tunnelRelay, anonymousMachines, sessionConnections, onSessionAlive, onSessionEnd, onMachineAlive, onWebappEvent } = deps
     const terminalNamespace = io.of('/terminal')
     const namespace = typeof socket.data.namespace === 'string' ? socket.data.namespace : null
 
@@ -196,7 +361,8 @@ export function registerCliHandlers(socket: CliSocketWithData, deps: CliHandlers
             tunnelRelay,
             cliNamespace,
             resolveMachineAccess,
-            emitAccessError
+            emitAccessError,
+            anonymousMachines
         })
     }
 
@@ -210,7 +376,7 @@ export function registerCliHandlers(socket: CliSocketWithData, deps: CliHandlers
         }
         rpcRegistry.unregisterAll(socket)
         cleanupTerminalHandlers(socket, { terminalRegistry, terminalNamespace })
-        cleanupTunnelHandlers(socket, { tunnelRegistry, cliNamespace })
+        cleanupTunnelHandlers(socket, { tunnelRegistry, tunnelRelay, cliNamespace })
         if (machineId && canWriteMachines) {
             tunnelRelay.removeAllPoolWs(machineId)
         }

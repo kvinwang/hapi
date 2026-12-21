@@ -9,6 +9,7 @@
  */
 
 import { getSettingsFile, readSettings, writeSettings } from './settings'
+import { DEFAULT_ANONYMOUS_MACHINE_QUOTA } from '../socket/anonymousMachineRegistry'
 
 export interface ServerSettings {
     telegramBotToken: string | null
@@ -17,6 +18,7 @@ export interface ServerSettings {
     listenPort: number
     publicUrl: string
     corsOrigins: string[]
+    anonymousMachineQuota: number
 }
 
 export interface ServerSettingsResult {
@@ -28,6 +30,7 @@ export interface ServerSettingsResult {
         listenPort: 'env' | 'file' | 'default'
         publicUrl: 'env' | 'file' | 'default'
         corsOrigins: 'env' | 'file' | 'default'
+        anonymousMachineQuota: 'env' | 'file' | 'default'
     }
     savedToFile: boolean
 }
@@ -91,6 +94,7 @@ export async function loadServerSettings(dataDir: string): Promise<ServerSetting
         listenPort: 'default',
         publicUrl: 'default',
         corsOrigins: 'default',
+        anonymousMachineQuota: 'default',
     }
     // telegramBotToken: env > file > null
     let telegramBotToken: string | null = null
@@ -203,6 +207,24 @@ export async function loadServerSettings(dataDir: string): Promise<ServerSetting
         corsOrigins = []
     }
 
+    // anonymousMachineQuota: env > file > default (5; 0 disables anonymous happier connections)
+    let anonymousMachineQuota = DEFAULT_ANONYMOUS_MACHINE_QUOTA
+    if (process.env.HAPI_ANONYMOUS_MACHINE_QUOTA !== undefined && process.env.HAPI_ANONYMOUS_MACHINE_QUOTA.trim() !== '') {
+        const parsed = Number.parseInt(process.env.HAPI_ANONYMOUS_MACHINE_QUOTA, 10)
+        if (!Number.isFinite(parsed) || parsed < 0 || String(parsed) !== process.env.HAPI_ANONYMOUS_MACHINE_QUOTA.trim()) {
+            throw new Error('HAPI_ANONYMOUS_MACHINE_QUOTA must be a non-negative integer')
+        }
+        anonymousMachineQuota = parsed
+        sources.anonymousMachineQuota = 'env'
+        if (settings.anonymousMachineQuota === undefined) {
+            settings.anonymousMachineQuota = anonymousMachineQuota
+            needsSave = true
+        }
+    } else if (typeof settings.anonymousMachineQuota === 'number' && Number.isInteger(settings.anonymousMachineQuota) && settings.anonymousMachineQuota >= 0) {
+        anonymousMachineQuota = settings.anonymousMachineQuota
+        sources.anonymousMachineQuota = 'file'
+    }
+
     // Save settings if any new values were added
     if (needsSave) {
         await writeSettings(settingsFile, settings)
@@ -216,6 +238,7 @@ export async function loadServerSettings(dataDir: string): Promise<ServerSetting
             listenPort,
             publicUrl,
             corsOrigins,
+            anonymousMachineQuota,
         },
         sources,
         savedToFile: needsSave,

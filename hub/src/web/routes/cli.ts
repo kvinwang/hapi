@@ -11,6 +11,7 @@ import type { Permission } from '../../store/types'
 import type { Machine, Session, SyncEngine } from '../../sync/syncEngine'
 import { resumeErrorStatus } from './guards'
 import type { InspectBroker } from '../../inspect/inspectBroker'
+import type { AnonymousMachineRegistry } from '../../socket/anonymousMachineRegistry'
 
 const bearerSchema = z.string().regex(/^Bearer\s+(.+)$/i)
 
@@ -119,7 +120,13 @@ function estimateBase64Bytes(base64: string): number {
     return Math.floor((len * 3) / 4) - padding
 }
 
-export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authService: AuthService, filesDir?: string, inspect?: InspectBroker): Hono<CliEnv> {
+export function createCliRoutes(
+    getSyncEngine: () => SyncEngine | null,
+    authService: AuthService,
+    filesDir?: string,
+    inspect?: InspectBroker,
+    anonymousMachines?: AnonymousMachineRegistry
+): Hono<CliEnv> {
     const app = new Hono<CliEnv>()
 
     app.use('*', async (c, next) => {
@@ -323,7 +330,10 @@ export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authServ
         }
 
         const namespace = c.get('namespace')
-        const machines = engine.getMachinesByNamespace(namespace)
+        const machines = [
+            ...engine.getMachinesByNamespace(namespace),
+            ...(anonymousMachines?.listAsCliMachines() ?? [])
+        ]
         return c.json({ machines })
     })
 
@@ -381,6 +391,12 @@ export function createCliRoutes(getSyncEngine: () => SyncEngine | null, authServ
         const namespace = c.get('namespace')
         const resolved = resolveMachineForNamespace(engine, machineId, namespace)
         if (!resolved.ok) {
+            if (resolved.status === 404) {
+                const anonMachine = anonymousMachines?.getAsCliMachine(machineId)
+                if (anonMachine) {
+                    return c.json({ machine: anonMachine })
+                }
+            }
             return c.json({ error: resolved.error }, resolved.status)
         }
         return c.json({ machine: resolved.machine })

@@ -179,7 +179,10 @@ export interface ServerToClientEvents {
     'tunnel:close': (data: TunnelClosePayload) => void
     'tunnel:ready': (data: TunnelReadyPayload) => void
     'tunnel:error': (data: TunnelErrorPayload) => void
-    'hub:hello': (data: { capabilities?: { wsPool?: boolean } }) => void
+    'hub:hello': (data: {
+        capabilities?: { wsPool?: boolean }
+        anonymous?: { machineId: string; tunnelToken: string }
+    }) => void
     error: (data: { message: string; code?: SocketErrorReason; scope?: 'session' | 'machine'; id?: string }) => void
 }
 

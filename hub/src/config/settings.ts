@@ -18,6 +18,7 @@ export interface Settings {
     listenPort?: number
     publicUrl?: string
     corsOrigins?: string[]
+    anonymousMachineQuota?: number
     // Legacy field names (for migration, read-only)
     webappHost?: string
     webappPort?: number

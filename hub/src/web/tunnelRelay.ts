@@ -144,6 +144,10 @@ export class TunnelRelay {
 
     // --- Pool WebSocket management ---
 
+    getPoolCount(machineId: string): number {
+        return this.pool.get(machineId)?.length ?? 0
+    }
+
     addPoolWs(ws: ServerWebSocket<PoolWsData>): void {
         const { machineId } = ws.data
         // Check if there's a waiter for this machine

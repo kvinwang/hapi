@@ -50,8 +50,9 @@ async fn shutdown_signal() {
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = config::load()?;
     log::info!(
-        "happier {} starting (machine: {}, api: {})",
+        "happier {} starting{} (machine: {}, api: {})",
         env!("CARGO_PKG_VERSION"),
+        if config.anonymous { " [anonymous]" } else { "" },
         config.machine_id,
         config.api_url
     );
@@ -63,22 +64,30 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         metadata.platform
     );
 
-    // Register once at startup
-    register::register_machine(&config, &metadata).await?;
+    // Register once at startup (authenticated mode only)
+    if let Some(ref token) = config.token {
+        register::register_machine(&config, token, &metadata).await?;
+    }
 
     let mut backoff = Duration::from_secs(1);
     const MAX_BACKOFF: Duration = Duration::from_secs(30);
+    let mut ever_connected = false;
 
     loop {
         // Connect
         let (event_tx, event_rx) = mpsc::channel(512);
-        let client = match connection::connect(&config, event_tx).await {
+        let client = match connection::connect(&config, &metadata, event_tx).await {
             Ok(c) => {
+                ever_connected = true;
                 backoff = Duration::from_secs(1); // reset on success
                 c
             }
             Err(e) => {
-                log::warn!("Connect failed: {} — retrying in {:?}", e, backoff);
+                let err_msg = e.to_string();
+                if !ever_connected && err_msg.contains("Socket.IO connect error:") {
+                    return Err(e);
+                }
+                log::warn!("Connect failed: {} — retrying in {:?}", err_msg, backoff);
                 tokio::select! {
                     _ = tokio::time::sleep(backoff) => {},
                     _ = shutdown_signal() => { return Ok(()); }
@@ -89,15 +98,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         };
         log::info!("Socket.IO connected to {}/cli", config.api_url);
 
-        // Emit initial state
-        if let Err(e) = connection::emit_initial_state(&client, &config.machine_id).await {
-            log::warn!("Failed to emit initial state: {} — reconnecting", e);
-            if let Err(e) = client.disconnect().await {
-                log::debug!("Disconnect error: {}", e);
+        // Emit initial state (authenticated mode only)
+        if !config.anonymous {
+            if let Err(e) = connection::emit_initial_state(&client, &config.machine_id).await {
+                log::warn!("Failed to emit initial state: {} — reconnecting", e);
+                if let Err(e) = client.disconnect().await {
+                    log::debug!("Disconnect error: {}", e);
+                }
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(MAX_BACKOFF);
+                continue;
             }
-            tokio::time::sleep(backoff).await;
-            backoff = (backoff * 2).min(MAX_BACKOFF);
-            continue;
         }
 
         // Spawn keep-alive
@@ -109,7 +120,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         let t_client = client.clone();
         let t_mid = config.machine_id.clone();
         let t_api = config.api_url.clone();
-        let t_tok = config.token.clone();
+        let t_tok = config.token.clone().unwrap_or_default();
         let t_data_dir = config.hapi_home.to_string_lossy().to_string();
         let tunnel_handle = tokio::spawn(tunnel::run(
             event_rx, t_client, t_mid, t_api, t_tok, t_data_dir,

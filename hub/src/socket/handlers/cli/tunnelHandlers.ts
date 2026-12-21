@@ -8,7 +8,8 @@ import {
 import type { StoredMachine, Permission } from '../../../store'
 import { hasPermission } from '../../../auth/permissions'
 import type { TunnelRegistry } from '../../tunnelRegistry'
-import { type TunnelRelay, POOL_ACQUIRE_TIMEOUT_MS } from '../../../web/tunnelRelay'
+import type { AnonymousMachineRegistry } from '../../anonymousMachineRegistry'
+import { type TunnelRelay } from '../../../web/tunnelRelay'
 import type { CliSocketWithData, SocketServer } from '../../socketTypes'
 import type { AccessErrorReason, AccessResult } from './types'
 
@@ -20,19 +21,26 @@ export type TunnelHandlersDeps = {
     cliNamespace: SocketNamespace
     resolveMachineAccess: (machineId: string) => AccessResult<StoredMachine>
     emitAccessError: (scope: 'session' | 'machine', id: string, reason: AccessErrorReason) => void
+    anonymousMachines?: AnonymousMachineRegistry
+    runnerOnly?: boolean
 }
 
 export function registerTunnelHandlers(
     socket: CliSocketWithData,
     deps: TunnelHandlersDeps
 ): void {
-    const { tunnelRegistry, tunnelRelay, cliNamespace, resolveMachineAccess, emitAccessError } = deps
+    const { tunnelRegistry, tunnelRelay, cliNamespace, resolveMachineAccess, emitAccessError, anonymousMachines, runnerOnly } = deps
 
     socket.on('tunnel:request', (data: unknown) => {
         const parsed = TunnelRequestPayloadSchema.safeParse(data)
         if (!parsed.success) return
 
         const { tunnelId, machineId, port, host } = parsed.data
+
+        if (runnerOnly) {
+            socket.emit('tunnel:error', { tunnelId, message: 'Anonymous connections cannot initiate tunnels' })
+            return
+        }
 
         // Initiating a tunnel connection requires machines:connect
         const permissions = socket.data.permissions ?? [] as Permission[]
@@ -43,9 +51,12 @@ export function registerTunnelHandlers(
 
         const machineAccess = resolveMachineAccess(machineId)
         if (!machineAccess.ok) {
-            emitAccessError('machine', machineId, machineAccess.reason)
-            socket.emit('tunnel:error', { tunnelId, message: `Machine ${machineAccess.reason}` })
-            return
+            const isAnonymousMachine = machineAccess.reason === 'not-found' && Boolean(anonymousMachines?.get(machineId))
+            if (!isAnonymousMachine) {
+                emitAccessError('machine', machineId, machineAccess.reason)
+                socket.emit('tunnel:error', { tunnelId, message: `Machine ${machineAccess.reason}` })
+                return
+            }
         }
 
         // Find runner socket via machine room
@@ -132,14 +143,14 @@ export function registerTunnelHandlers(
         const entry = tunnelRegistry.get(parsed.data.tunnelId)
         if (!entry) return
 
-        tunnelRegistry.markActivity(parsed.data.tunnelId)
-
-        if (socket.id === entry.connectSocketId) {
-            const runnerSocket = cliNamespace.sockets.get(entry.runnerSocketId)
-            runnerSocket?.emit('tunnel:data', parsed.data)
-        } else if (socket.id === entry.runnerSocketId) {
+        if (socket.id === entry.runnerSocketId) {
+            tunnelRegistry.markActivity(parsed.data.tunnelId)
             const connectSocket = cliNamespace.sockets.get(entry.connectSocketId)
             connectSocket?.emit('tunnel:data', parsed.data)
+        } else if (!runnerOnly && socket.id === entry.connectSocketId) {
+            tunnelRegistry.markActivity(parsed.data.tunnelId)
+            const runnerSocket = cliNamespace.sockets.get(entry.runnerSocketId)
+            runnerSocket?.emit('tunnel:data', parsed.data)
         }
     })
 
@@ -150,13 +161,18 @@ export function registerTunnelHandlers(
         const entry = tunnelRegistry.get(parsed.data.tunnelId)
         if (!entry) return
 
-        const targetSocketId = socket.id === entry.connectSocketId
+        const isRunner = socket.id === entry.runnerSocketId
+        const isConnect = !runnerOnly && socket.id === entry.connectSocketId
+        if (!isRunner && !isConnect) return
+
+        const targetSocketId = isConnect
             ? entry.runnerSocketId
             : entry.connectSocketId
         const targetSocket = cliNamespace.sockets.get(targetSocketId)
         targetSocket?.emit('tunnel:close', parsed.data)
 
         tunnelRegistry.remove(parsed.data.tunnelId)
+        tunnelRelay.cleanup(parsed.data.tunnelId)
     })
 
     socket.on('tunnel:error', (data: unknown) => {
@@ -166,23 +182,29 @@ export function registerTunnelHandlers(
         const entry = tunnelRegistry.get(parsed.data.tunnelId)
         if (!entry) return
 
-        if (socket.id === entry.runnerSocketId) {
+        const isRunner = socket.id === entry.runnerSocketId
+        const isConnect = !runnerOnly && socket.id === entry.connectSocketId
+        if (!isRunner && !isConnect) return
+
+        if (isRunner) {
             const connectSocket = cliNamespace.sockets.get(entry.connectSocketId)
             connectSocket?.emit('tunnel:error', parsed.data)
         }
 
         tunnelRegistry.remove(parsed.data.tunnelId)
+        tunnelRelay.cleanup(parsed.data.tunnelId)
     })
 }
 
 export function cleanupTunnelHandlers(
     socket: CliSocketWithData,
-    deps: { tunnelRegistry: TunnelRegistry; cliNamespace: SocketNamespace }
+    deps: { tunnelRegistry: TunnelRegistry; tunnelRelay?: TunnelRelay; cliNamespace: SocketNamespace }
 ): void {
     const connectTunnels = deps.tunnelRegistry.removeByConnectSocket(socket.id)
     for (const entry of connectTunnels) {
         const runnerSocket = deps.cliNamespace.sockets.get(entry.runnerSocketId)
         runnerSocket?.emit('tunnel:close', { tunnelId: entry.tunnelId })
+        deps.tunnelRelay?.cleanup(entry.tunnelId)
     }
 
     const runnerTunnels = deps.tunnelRegistry.removeByRunnerSocket(socket.id)
@@ -192,5 +214,6 @@ export function cleanupTunnelHandlers(
             tunnelId: entry.tunnelId,
             message: 'Runner disconnected'
         })
+        deps.tunnelRelay?.cleanup(entry.tunnelId)
     }
 }

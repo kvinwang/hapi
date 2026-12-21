@@ -74,6 +74,7 @@ export type Machine = {
     runnerState: RunnerState | null
     runnerStateVersion: number
     notes: string | null
+    anonymous?: boolean
 }
 
 export const SessionHistoryRoleSchema = z.enum(['user', 'assistant', 'tool'])
@@ -176,7 +177,8 @@ export const ListMachinesResponseSchema = z.object({
         metadataVersion: z.number(),
         runnerState: z.unknown().nullable(),
         runnerStateVersion: z.number(),
-        notes: z.string().nullable().optional()
+        notes: z.string().nullable().optional(),
+        anonymous: z.boolean().optional()
     }))
 })
 

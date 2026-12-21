@@ -8,6 +8,9 @@ export type SocketData = {
     permissions?: Permission[]
     apiKeyId?: string
     accessTokenId?: string | null
+    anonymous?: boolean
+    anonymousMachineId?: string
+    anonymousSecret?: string
 }
 
 export type SocketServer = Server<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap, SocketData>

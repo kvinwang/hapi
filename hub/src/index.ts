@@ -147,6 +147,8 @@ async function main() {
     console.log(`[Hub] HAPI_LISTEN_HOST: ${config.listenHost} (${formatSource(config.sources.listenHost)})`)
     console.log(`[Hub] HAPI_LISTEN_PORT: ${config.listenPort} (${formatSource(config.sources.listenPort)})`)
     console.log(`[Hub] HAPI_PUBLIC_URL: ${config.publicUrl} (${formatSource(config.sources.publicUrl)})`)
+    const anonQuotaLabel = config.anonymousMachineQuota === 0 ? '0 (disabled)' : String(config.anonymousMachineQuota)
+    console.log(`[Hub] HAPI_ANONYMOUS_MACHINE_QUOTA: ${anonQuotaLabel} (${formatSource(config.sources.anonymousMachineQuota)})`)
 
     if (!config.telegramEnabled) {
         console.log('[Hub] Telegram: disabled (no TELEGRAM_BOT_TOKEN)')
@@ -198,6 +200,7 @@ async function main() {
         store,
         authService,
         corsOrigins,
+        anonymousMachineQuota: config.anonymousMachineQuota,
         getSession: (sessionId) => {
             if (syncEngine) {
                 return syncEngine.getSession(sessionId) ?? null
@@ -249,6 +252,7 @@ async function main() {
         socketEngine: socketServer.engine,
         tunnelRegistry: socketServer.tunnelRegistry,
         tunnelRelay: socketServer.tunnelRelay,
+        anonymousMachines: socketServer.anonymousMachines,
         socketIo: socketServer.io,
         corsOrigins,
         relayMode: relayFlag.enabled,
