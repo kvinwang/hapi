@@ -138,7 +138,17 @@ impl SocketClient {
         let dn = disconnect_notify.clone();
         let ping_tx = write_tx.clone();
         tokio::spawn(async move {
-            while let Some(msg) = ws_read.next().await {
+            loop {
+                // Socket.IO pings arrive every ~25s; silence beyond this means
+                // the WebSocket is half-open (e.g. after sleep/network drop).
+                let msg = match timeout(Duration::from_secs(60), ws_read.next()).await {
+                    Ok(Some(msg)) => msg,
+                    Ok(None) => break,
+                    Err(_) => {
+                        log::warn!("Socket.IO read timed out, closing connection");
+                        break;
+                    }
+                };
                 let Ok(msg) = msg else { break };
                 match msg {
                     Message::Text(text) => {

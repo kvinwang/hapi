@@ -44,12 +44,18 @@ use crate::socket::SocketClient;
 const POOL_WS_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Ping interval for idle pool WS to prevent server-side idle timeout.
 const POOL_WS_PING_INTERVAL: Duration = Duration::from_secs(20);
+/// Max silence on an idle pool WS before treating it as half-open.
+const POOL_WS_READ_TIMEOUT: Duration = Duration::from_secs(45);
 /// How long to wait for pool WS assignment before falling back to Socket.IO.
 const POOL_WS_ASSIGN_TIMEOUT: Duration = Duration::from_secs(5);
 /// Maximum backoff for pool WS reconnection attempts.
 const POOL_WS_MAX_BACKOFF: Duration = Duration::from_secs(30);
 /// How long to wait for a per-tunnel WS upgrade (non-pool mode).
 const PER_TUNNEL_WS_TIMEOUT: Duration = Duration::from_secs(3);
+/// Ping interval for active tunnel WS to detect half-open connections.
+const TUNNEL_WS_PING_INTERVAL: Duration = Duration::from_secs(20);
+/// Max silence on a tunnel WS before treating it as half-open.
+const TUNNEL_WS_READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 type WsSocket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
@@ -538,10 +544,14 @@ fn spawn_pool_ws(
             let (mut ws_sink, mut ws_read) = ws_stream.split();
             let mut ping_interval = tokio::time::interval(POOL_WS_PING_INTERVAL);
             ping_interval.tick().await;
+            // A half-open WS (e.g. after sleep/network drop) never yields a
+            // close frame; treat prolonged silence as a dead connection.
+            let mut read_deadline = tokio::time::Instant::now() + POOL_WS_READ_TIMEOUT;
 
             loop {
                 tokio::select! {
                     msg = ws_read.next() => {
+                        read_deadline = tokio::time::Instant::now() + POOL_WS_READ_TIMEOUT;
                         match msg {
                             Some(Ok(Message::Text(text))) => {
                                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
@@ -577,6 +587,10 @@ fn spawn_pool_ws(
                             log::info!("Pool WS ping failed, reconnecting");
                             break;
                         }
+                    }
+                    _ = tokio::time::sleep_until(read_deadline) => {
+                        log::info!("Pool WS read timed out, reconnecting");
+                        break;
                     }
                 }
             }
@@ -694,8 +708,17 @@ async fn ws_relay(
     // Single-owner WS loop: drives both send and recv without BiLock.
     let ws_tid = tunnel_id.to_string();
     let ws_task = tokio::spawn(async move {
+        let mut read_deadline = tokio::time::Instant::now() + TUNNEL_WS_READ_TIMEOUT;
+        let mut ping_interval = tokio::time::interval(TUNNEL_WS_PING_INTERVAL);
+        ping_interval.tick().await;
         loop {
             tokio::select! {
+                _ = ping_interval.tick() => {
+                    if ws.send(Message::Ping(vec![])).await.is_err() {
+                        log::info!("Tunnel {} WS ping failed", ws_tid);
+                        break;
+                    }
+                }
                 maybe_chunk = outbound_rx.recv() => {
                     match maybe_chunk {
                         Some(OutboundMsg::Data(data)) => {
@@ -711,6 +734,7 @@ async fn ws_relay(
                     }
                 }
                 maybe_msg = ws.next() => {
+                    read_deadline = tokio::time::Instant::now() + TUNNEL_WS_READ_TIMEOUT;
                     match maybe_msg {
                         Some(Ok(Message::Binary(data))) => {
                             if write_tx.send(data).await.is_err() {
@@ -727,6 +751,10 @@ async fn ws_relay(
                         }
                         _ => {}
                     }
+                }
+                _ = tokio::time::sleep_until(read_deadline) => {
+                    log::info!("Tunnel {} WS read timed out", ws_tid);
+                    break;
                 }
             }
         }
