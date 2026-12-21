@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from '@/lib/use-translation'
-import { useAppContext } from '@/lib/app-context'
 import { SettingsSection } from '@/routes/settings/controls'
 import { SettingsScreen } from '@/routes/settings/header'
 
@@ -41,6 +40,10 @@ function DownloadIcon() {
     )
 }
 
+function quoteShellArg(value: string): string {
+    return /^[A-Za-z0-9._-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`
+}
+
 /** One copyable install command. */
 function InstallCommandRow(props: {
     platform: string
@@ -71,24 +74,23 @@ function InstallCommandRow(props: {
 
 export default function AddDevicePage() {
     const { t } = useTranslation()
-    const { api } = useAppContext()
-    const [installCopied, setInstallCopied] = useState<'unix' | 'win' | 'anon-unix' | 'anon-win' | null>(null)
-    const [inviteData, setInviteData] = useState<{ token: string; expiresAt: number } | null>(null)
-    const [creatingInvite, setCreatingInvite] = useState(false)
+    const [installCopied, setInstallCopied] = useState<'unix' | 'win' | 'quick-unix' | 'quick-win' | null>(null)
     const [guestName, setGuestName] = useState('')
 
     const origin = typeof window === 'undefined' ? '' : window.location.origin
-    const unixCommand = inviteData
-        ? `curl -fsSL ${origin}/install | bash -s -- --join ${inviteData.token}`
-        : `curl -fsSL ${origin}/install | bash`
-    const windowsCommand = inviteData
-        ? `${origin}/install?os=windows&quick=1&token=${inviteData.token}${guestName.trim() ? `&display=${encodeURIComponent(guestName.trim())}` : ''}`
-        : `${origin}/install?os=windows`
+    const unixCommand = `curl -fsSL ${origin}/install | bash`
+    const windowsCommand = `${origin}/install?os=windows`
     const browserCommand = `${origin}/install?os=browser`
-    const anonUnixCommand = `curl -fsSL ${origin}/install | bash -s -- --anonymous`
-    const anonWindowsCommand = `${origin}/install?os=windows&anonymous=1`
 
-    const copyInstall = (kind: 'unix' | 'win' | 'anon-unix' | 'anon-win', value: string) => {
+    const trimmedName = guestName.trim()
+    const quickJoinUnixCommand = trimmedName
+        ? `curl -fsSL ${origin}/install | bash -s -- --anonymous ${quoteShellArg(trimmedName)}`
+        : `curl -fsSL ${origin}/install | bash -s -- --anonymous`
+    const quickJoinWindowsCommand = trimmedName
+        ? `${origin}/install?os=windows&anonymous=1&display=${encodeURIComponent(trimmedName)}`
+        : `${origin}/install?os=windows&anonymous=1`
+
+    const copyInstall = (kind: 'unix' | 'win' | 'quick-unix' | 'quick-win', value: string) => {
         navigator.clipboard.writeText(value)
         setInstallCopied(kind)
         setTimeout(() => setInstallCopied(null), 2000)
@@ -98,7 +100,7 @@ export default function AddDevicePage() {
         <SettingsScreen title={t('settings.section.addDevice')}>
             <SettingsSection
                 title={t('settings.addDevice.install')}
-                description={inviteData ? t('settings.addDevice.inviteDescription') : t('settings.addDevice.description')}
+                description={t('settings.addDevice.description')}
             >
                 <div className="px-3 pb-3">
                     <InstallCommandRow
@@ -121,57 +123,32 @@ export default function AddDevicePage() {
                         onCopy={() => copyInstall('unix', browserCommand)}
                         onOpen={() => window.open(browserCommand, '_blank')}
                     />
-                    {inviteData && (
-                        <div className="mt-1.5 text-center text-[10px] text-[var(--app-hint)]">
-                            {t('settings.addDevice.expires', { at: new Date(inviteData.expiresAt).toLocaleString() })}
-                        </div>
-                    )}
                 </div>
             </SettingsSection>
             <SettingsSection
-                title={t('settings.addDevice.anonymous')}
-                description={t('settings.addDevice.anonymousDescription')}
+                title={t('settings.addDevice.quickJoin')}
+                description={t('settings.addDevice.quickJoinDescription')}
             >
                 <div className="px-3 pb-3">
-                    <InstallCommandRow
-                        platform="Unix"
-                        command={anonUnixCommand}
-                        copied={installCopied === 'anon-unix'}
-                        onCopy={() => copyInstall('anon-unix', anonUnixCommand)}
-                    />
-                    <InstallCommandRow
-                        platform="Win"
-                        command={anonWindowsCommand}
-                        copied={installCopied === 'anon-win'}
-                        onCopy={() => copyInstall('anon-win', anonWindowsCommand)}
-                    />
-                </div>
-            </SettingsSection>
-            <SettingsSection title={t('settings.addDevice.quickJoin')} description={t('settings.addDevice.quickJoinDescription')}>
-                <div className="flex items-center gap-2 px-3 pb-3">
                     <input
                         type="text"
                         placeholder={t('settings.addDevice.guestName')}
                         value={guestName}
                         onChange={(e) => setGuestName(e.target.value)}
-                        className="min-w-0 flex-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] px-3 py-2 text-sm text-[var(--app-fg)] placeholder-[var(--app-hint)] focus:border-[var(--app-link)] focus:outline-none"
+                        className="mb-2 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] px-3 py-2 text-sm text-[var(--app-fg)] placeholder-[var(--app-hint)] focus:border-[var(--app-link)] focus:outline-none"
                     />
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            setCreatingInvite(true)
-                            try {
-                                const name = guestName.trim() || undefined
-                                const result = await api.createInvite(name)
-                                setInviteData({ token: result.token, expiresAt: result.expiresAt })
-                            } catch { /* ignore */ }
-                            finally { setCreatingInvite(false) }
-                        }}
-                        disabled={creatingInvite}
-                        className="shrink-0 rounded-lg bg-[var(--app-link)] px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90 disabled:opacity-50"
-                    >
-                        {creatingInvite ? '...' : inviteData ? t('settings.addDevice.regenerate') : t('settings.addDevice.quickJoin')}
-                    </button>
+                    <InstallCommandRow
+                        platform="Unix"
+                        command={quickJoinUnixCommand}
+                        copied={installCopied === 'quick-unix'}
+                        onCopy={() => copyInstall('quick-unix', quickJoinUnixCommand)}
+                    />
+                    <InstallCommandRow
+                        platform="Win"
+                        command={quickJoinWindowsCommand}
+                        copied={installCopied === 'quick-win'}
+                        onCopy={() => copyInstall('quick-win', quickJoinWindowsCommand)}
+                    />
                 </div>
             </SettingsSection>
         </SettingsScreen>

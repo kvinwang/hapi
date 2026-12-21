@@ -118,22 +118,29 @@ function serveEmbeddedAsset(asset: EmbeddedWebAsset): Response {
     })
 }
 
+function sanitizeBatValue(value: string | undefined): string {
+    if (!value) return ''
+    return value.replace(/[\r\n"&|<>%!^]/g, '').trim()
+}
+
 function serveWindowsBat(c: any, hubUrl: string, token?: string, display?: string, quick?: boolean, anonymous?: boolean): Response {
     const ghRelease = 'https://github.com/kvinwang/hapi/releases/latest/download'
     const filename = anonymous ? 'hapi-anonymous.bat' : token ? 'hapi-join.bat' : 'hapi-install.bat'
+    const safeToken = sanitizeBatValue(token)
+    const safeDisplay = sanitizeBatValue(display)
 
     const bat = `@echo off
 chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 
 echo.
-echo   HAPI${anonymous ? ' - Anonymous Tunnel' : token ? ' - Remote Assist' : ' - Install'}
+echo   HAPI${anonymous ? ' - Anonymous Tunnel' : safeToken ? ' - Remote Assist' : ' - Install'}
 echo.
 
 :: Defaults (injected by hub)
 set "DEFAULT_API=${hubUrl}"
-set "DEFAULT_TOKEN=${token ?? ''}"
-set "DEFAULT_NAME=${display ?? ''}"
+set "DEFAULT_TOKEN=${safeToken}"
+set "DEFAULT_NAME=${safeDisplay}"
 
 :: Auto-detect hostname if no display name
 if "!DEFAULT_NAME!"=="" (
@@ -144,7 +151,7 @@ ${anonymous ? `:: Anonymous mode — no token required
 set "HAPI_API_URL=!DEFAULT_API!"
 set "CLI_API_TOKEN="
 set "HAPI_ANONYMOUS=1"
-${display ? `set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"` : ''}` : quick ? `:: Quick mode — use defaults directly
+${safeDisplay ? `set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"` : ''}` : quick ? `:: Quick mode — use defaults directly
 set "HAPI_API_URL=!DEFAULT_API!"
 set "CLI_API_TOKEN=!DEFAULT_TOKEN!"
 set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"` : `:: Interactive mode — prompt with defaults
