@@ -72,7 +72,7 @@ function InstallCommandRow(props: {
 export default function AddDevicePage() {
     const { t } = useTranslation()
     const { api } = useAppContext()
-    const [installCopied, setInstallCopied] = useState<'unix' | 'win' | null>(null)
+    const [installCopied, setInstallCopied] = useState<'unix' | 'win' | 'anon-unix' | 'anon-win' | null>(null)
     const [inviteData, setInviteData] = useState<{ token: string; expiresAt: number } | null>(null)
     const [creatingInvite, setCreatingInvite] = useState(false)
     const [guestName, setGuestName] = useState('')
@@ -85,8 +85,10 @@ export default function AddDevicePage() {
         ? `${origin}/install?os=windows&quick=1&token=${inviteData.token}${guestName.trim() ? `&display=${encodeURIComponent(guestName.trim())}` : ''}`
         : `${origin}/install?os=windows`
     const browserCommand = `${origin}/install?os=browser`
+    const anonUnixCommand = `curl -fsSL ${origin}/install | bash -s -- --anonymous`
+    const anonWindowsCommand = `${origin}/install?os=windows&anonymous=1`
 
-    const copyInstall = (kind: 'unix' | 'win', value: string) => {
+    const copyInstall = (kind: 'unix' | 'win' | 'anon-unix' | 'anon-win', value: string) => {
         navigator.clipboard.writeText(value)
         setInstallCopied(kind)
         setTimeout(() => setInstallCopied(null), 2000)
@@ -124,6 +126,25 @@ export default function AddDevicePage() {
                             {t('settings.addDevice.expires', { at: new Date(inviteData.expiresAt).toLocaleString() })}
                         </div>
                     )}
+                </div>
+            </SettingsSection>
+            <SettingsSection
+                title={t('settings.addDevice.anonymous')}
+                description={t('settings.addDevice.anonymousDescription')}
+            >
+                <div className="px-3 pb-3">
+                    <InstallCommandRow
+                        platform="Unix"
+                        command={anonUnixCommand}
+                        copied={installCopied === 'anon-unix'}
+                        onCopy={() => copyInstall('anon-unix', anonUnixCommand)}
+                    />
+                    <InstallCommandRow
+                        platform="Win"
+                        command={anonWindowsCommand}
+                        copied={installCopied === 'anon-win'}
+                        onCopy={() => copyInstall('anon-win', anonWindowsCommand)}
+                    />
                 </div>
             </SettingsSection>
             <SettingsSection title={t('settings.addDevice.quickJoin')} description={t('settings.addDevice.quickJoinDescription')}>

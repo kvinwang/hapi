@@ -118,16 +118,16 @@ function serveEmbeddedAsset(asset: EmbeddedWebAsset): Response {
     })
 }
 
-function serveWindowsBat(c: any, hubUrl: string, token?: string, display?: string, quick?: boolean): Response {
+function serveWindowsBat(c: any, hubUrl: string, token?: string, display?: string, quick?: boolean, anonymous?: boolean): Response {
     const ghRelease = 'https://github.com/kvinwang/hapi/releases/latest/download'
-    const filename = token ? 'hapi-join.bat' : 'hapi-install.bat'
+    const filename = anonymous ? 'hapi-anonymous.bat' : token ? 'hapi-join.bat' : 'hapi-install.bat'
 
     const bat = `@echo off
 chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 
 echo.
-echo   HAPI${token ? ' - Remote Assist' : ' - Install'}
+echo   HAPI${anonymous ? ' - Anonymous Tunnel' : token ? ' - Remote Assist' : ' - Install'}
 echo.
 
 :: Defaults (injected by hub)
@@ -140,7 +140,11 @@ if "!DEFAULT_NAME!"=="" (
     for /f "delims=" %%h in ('hostname') do set "DEFAULT_NAME=%%h"
 )
 
-${quick ? `:: Quick mode — use defaults directly
+${anonymous ? `:: Anonymous mode — no token required
+set "HAPI_API_URL=!DEFAULT_API!"
+set "CLI_API_TOKEN="
+set "HAPI_ANONYMOUS=1"
+${display ? `set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"` : ''}` : quick ? `:: Quick mode — use defaults directly
 set "HAPI_API_URL=!DEFAULT_API!"
 set "CLI_API_TOKEN=!DEFAULT_TOKEN!"
 set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"` : `:: Interactive mode — prompt with defaults
@@ -148,11 +152,11 @@ set /p "HAPI_API_URL=API URL [!DEFAULT_API!]: " || set "HAPI_API_URL=!DEFAULT_AP
 set /p "CLI_API_TOKEN=Token [!DEFAULT_TOKEN!]: " || set "CLI_API_TOKEN=!DEFAULT_TOKEN!"
 set /p "HAPI_MACHINE_NAME=Machine name [!DEFAULT_NAME!]: " || set "HAPI_MACHINE_NAME=!DEFAULT_NAME!"`}
 
-if "!CLI_API_TOKEN!"=="" (
+${anonymous ? '' : `if "!CLI_API_TOKEN!"=="" (
     echo [ERROR] Token is required.
     pause
     exit /b 1
-)
+)`}
 
 :: Detect architecture
 set "ARCH=x86_64"
@@ -183,7 +187,7 @@ echo [INFO] Starting happier...
 echo [INFO] Press Ctrl+C to disconnect.
 echo.
 
-"%TMPDIR%\\happier.exe"
+"%TMPDIR%\\happier.exe"${anonymous ? ' --anonymous' : ''}
 
 :: Cleanup
 rmdir /s /q "%TMPDIR%" 2>nul
@@ -244,8 +248,9 @@ function createWebApp(options: {
         const display = c.req.query('display')
         const os = c.req.query('os')
         const quick = c.req.query('quick') === '1'
+        const anonymous = c.req.query('anonymous') === '1'
 
-        if (quick && !token) {
+        if (quick && !token && !anonymous) {
             return c.text('quick=1 requires token parameter', 400)
         }
 
@@ -255,7 +260,7 @@ function createWebApp(options: {
         }
 
         if (os === 'windows') {
-            return serveWindowsBat(c, hubUrl, token, display, quick)
+            return serveWindowsBat(c, hubUrl, token, display, quick, anonymous)
         }
 
         // Default: shell script

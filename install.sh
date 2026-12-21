@@ -812,11 +812,71 @@ join_with_invite() {
     exec "$happier_bin"
 }
 
+# --- Connect anonymously (download happier, run in anonymous mode) ---
+join_anonymous() {
+    local machine_name="${1:-}"
+
+    echo ""
+    echo -e "${CYAN}  HAPI — Anonymous Tunnel${NC}"
+    echo ""
+
+    check_deps
+
+    local platform
+    platform="$(detect_platform)"
+    info "Platform: ${CYAN}${platform}${NC}"
+
+    local artifact
+    artifact="$(happier_artifact "$platform")"
+    [ -z "$artifact" ] && error "No happier binary available for ${platform}"
+
+    local anon_dir="${HAPI_ANON_DIR:-${HAPPIER_ANON_DIR:-${PWD}/.happier}}"
+    local bin_dir="${anon_dir}/bin"
+    local happier_bin="${bin_dir}/happier"
+    mkdir -p "$bin_dir"
+
+    if [ -x "$happier_bin" ]; then
+        info "Using cached binary at ${CYAN}${happier_bin}${NC}"
+    else
+        local version
+        if ! version="$(fetch_version)"; then
+            exit 1
+        fi
+
+        local tmpdir
+        if ! tmpdir="$(download_and_extract "$artifact" "$version" "happier")"; then
+            exit 1
+        fi
+        mv "${tmpdir}/happier" "$happier_bin"
+        chmod +x "$happier_bin"
+        rm -rf "$tmpdir"
+        info "Installed to ${CYAN}${happier_bin}${NC}"
+    fi
+
+    HAPI_API_URL="${HAPI_API_URL:-${HAPI_DEFAULT_URL}}"
+    unset CLI_API_TOKEN
+    export HAPI_API_URL
+    export HAPI_ANONYMOUS=1
+
+    info "Starting anonymous happier (Ctrl+C to stop)..."
+    echo ""
+    if [ -n "$machine_name" ]; then
+        exec "$happier_bin" --anonymous --name "$machine_name"
+    fi
+    exec "$happier_bin" --anonymous
+}
+
 # --- Main ---
 main() {
     # Handle --run flag: download and run happier without installing
     if [ "${1:-}" = "--run" ] || [ "${1:-}" = "run" ]; then
         run_happier
+        return
+    fi
+
+    # Handle --anonymous flag: download and run happier in anonymous mode
+    if [ "${1:-}" = "--anonymous" ] || [ "${1:-}" = "-a" ] || [ "${1:-}" = "anonymous" ]; then
+        join_anonymous "${2:-}"
         return
     fi
 

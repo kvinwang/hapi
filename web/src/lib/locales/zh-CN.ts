@@ -924,6 +924,8 @@ export default {
   'settings.speakers.add': '添加音箱',
   'settings.machines.total': '共 {n} 台',
   'settings.addDevice.install': '安装',
+  'settings.addDevice.anonymous': '匿名连接',
+  'settings.addDevice.anonymousDescription': '无需令牌匿名接入机器，仅支持通过端口转发访问（含内建 SSH）：',
   'settings.addDevice.quickJoinDescription': '生成一次性邀请，让其他人把自己的机器接入此 hub。',
   'settings.sessions.pruneEmpty.title': '空会话',
   'settings.sessions.autoCompact': '自动压缩空闲会话',

@@ -924,6 +924,8 @@ export default {
   'settings.speakers.add': 'Add speaker',
   'settings.machines.total': '{n} total',
   'settings.addDevice.install': 'Install',
+  'settings.addDevice.anonymous': 'Anonymous Connect',
+  'settings.addDevice.anonymousDescription': 'Connect a machine anonymously without a token for port forwarding and built-in SSH only:',
   'settings.addDevice.quickJoinDescription': 'Create a one-time invite so someone else can join their machine to this hub.',
   'settings.sessions.pruneEmpty.title': 'Empty sessions',
   'settings.sessions.autoCompact': 'Auto-compact idle sessions',
