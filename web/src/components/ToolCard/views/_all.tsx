@@ -58,6 +58,7 @@ export const toolViewRegistry: Record<string, ToolViewComponent> = {
     Write: WriteView,
     TodoWrite: TodoWriteView,
     update_plan: UpdatePlanView,
+    update_steps: UpdatePlanView,
     CodexDiff: CodexDiffCompactView,
     AskUserQuestion: AskUserQuestionView,
     ExitPlanMode: ExitPlanModeView,

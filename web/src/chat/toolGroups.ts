@@ -46,6 +46,7 @@ type ToolGroupingOptions = {
 const MILESTONE_TOOL_NAMES = new Set([
     'TodoWrite',
     'update_plan',
+    'update_steps',
     'ExitPlanMode',
     'exit_plan_mode',
     'CodexReasoning',

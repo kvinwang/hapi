@@ -17,6 +17,7 @@ const NON_GROUPABLE_TOOL_NAMES = new Set([
     // Plan / todo milestones
     'TodoWrite',
     'update_plan',
+    'update_steps',
     'ExitPlanMode',
     'exit_plan_mode',
     'CodexReasoning',

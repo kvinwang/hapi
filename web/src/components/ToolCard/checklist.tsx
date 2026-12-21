@@ -10,7 +10,7 @@ export type ChecklistItem = {
 }
 
 function normalizeChecklistStatus(value: unknown): ChecklistStatus {
-    if (value === 'completed') return 'completed'
+    if (value === 'completed' || value === 'done') return 'completed'
     if (value === 'in_progress') return 'in_progress'
     return 'pending'
 }
@@ -18,7 +18,7 @@ function normalizeChecklistStatus(value: unknown): ChecklistStatus {
 function parseChecklistEntries(
     entries: unknown,
     opts: {
-        textKey: 'content' | 'step'
+        textKey: 'content' | 'step' | 'title'
         idKey?: string
     }
 ): ChecklistItem[] {
@@ -65,6 +65,12 @@ export function extractUpdatePlanChecklist(input: unknown, result: unknown): Che
     if (isObject(input) && Object.prototype.hasOwnProperty.call(input, 'plan')) {
         return parseChecklistEntries(input.plan, {
             textKey: 'step'
+        })
+    }
+
+    if (isObject(input) && Array.isArray(input.steps)) {
+        return parseChecklistEntries(input.steps, {
+            textKey: 'title'
         })
     }
 

@@ -86,6 +86,13 @@ const reportFindingsPresentation: ToolPresentationEntry = {
     minimal: (opts) => parseReportFindings(opts.input, opts.result).findings.length === 0
 }
 
+const planToolEntry: ToolPresentationEntry = {
+    icon: () => <ClipboardIcon className={DEFAULT_ICON_CLASS} />,
+    title: () => 'Plan',
+    subtitle: (opts) => formatChecklistCount(extractUpdatePlanChecklist(opts.input, opts.result), 'step'),
+    minimal: (opts) => extractUpdatePlanChecklist(opts.input, opts.result).length === 0
+}
+
 export const knownTools: Record<string, ToolPresentationEntry> = {
     Task: {
         icon: () => <RocketIcon className={DEFAULT_ICON_CLASS} />,
@@ -308,12 +315,8 @@ export const knownTools: Record<string, ToolPresentationEntry> = {
         subtitle: (opts) => formatChecklistCount(extractTodoChecklist(opts.input, opts.result), 'item'),
         minimal: (opts) => extractTodoChecklist(opts.input, opts.result).length === 0
     },
-    update_plan: {
-        icon: () => <ClipboardIcon className={DEFAULT_ICON_CLASS} />,
-        title: () => 'Plan',
-        subtitle: (opts) => formatChecklistCount(extractUpdatePlanChecklist(opts.input, opts.result), 'step'),
-        minimal: (opts) => extractUpdatePlanChecklist(opts.input, opts.result).length === 0
-    },
+    update_plan: planToolEntry,
+    update_steps: planToolEntry,
     Skill: {
         icon: () => <PuzzleIcon className={DEFAULT_ICON_CLASS} />,
         title: (opts) => {

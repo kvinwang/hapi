@@ -47,6 +47,23 @@ describe('extractUpdatePlanChecklist', () => {
         ])
     })
 
+    it('parses agy update_steps input', () => {
+        const items = extractUpdatePlanChecklist(
+            {
+                steps: [
+                    { title: 'Analyze config', status: 'done' },
+                    { title: 'Verify logs', status: 'in_progress' }
+                ]
+            },
+            undefined
+        )
+
+        expect(items).toEqual([
+            { text: 'Analyze config', status: 'completed', id: undefined },
+            { text: 'Verify logs', status: 'in_progress', id: undefined }
+        ])
+    })
+
     it('falls back to result.plan when input.plan is absent', () => {
         const items = extractUpdatePlanChecklist(
             {},
@@ -160,6 +177,7 @@ describe('UpdatePlanView', () => {
 
     it('is registered as the compact tool view', () => {
         expect(getToolViewComponent('update_plan')).toBe(UpdatePlanView)
+        expect(getToolViewComponent('update_steps')).toBe(UpdatePlanView)
     })
 })
 
