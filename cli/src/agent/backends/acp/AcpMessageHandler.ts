@@ -103,8 +103,15 @@ function getSuffixPrefixOverlap(base: string, next: string): number {
 export class AcpMessageHandler {
     private readonly toolCalls = new Map<string, { name: string; input: unknown }>();
     private bufferedText = '';
+    private flushedText = '';
+    private holdText = false;
 
     constructor(private readonly onMessage: (message: AgentMessage) => void) {}
+
+    /** Keep buffered text behind tool updates that trail the prompt response. */
+    holdTextUntilFlush(): void {
+        this.holdText = true;
+    }
 
     flushText(): void {
         if (!this.bufferedText) {
@@ -112,10 +119,15 @@ export class AcpMessageHandler {
         }
         const text = this.bufferedText;
         this.bufferedText = '';
+        this.flushedText += text;
         this.onMessage({ type: 'text', text });
     }
 
-    private appendTextChunk(text: string): void {
+    private appendTextChunk(chunk: string): void {
+        // Cumulative streams resend already-flushed segments; keep only the new tail.
+        const text = chunk.length > this.flushedText.length && chunk.startsWith(this.flushedText)
+            ? chunk.slice(this.flushedText.length)
+            : chunk;
         if (!text) {
             return;
         }
@@ -192,6 +204,10 @@ export class AcpMessageHandler {
 
         if (updateType === ACP_SESSION_UPDATE_TYPES.agentThoughtChunk) {
             return;
+        }
+
+        if (!this.holdText) {
+            this.flushText();
         }
 
         if (updateType === ACP_SESSION_UPDATE_TYPES.toolCall) {

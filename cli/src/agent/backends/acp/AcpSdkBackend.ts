@@ -300,6 +300,7 @@ export class AcpSdkBackend implements AgentBackend {
                 stopReason = asString(response.stopReason);
             }
         } finally {
+            this.messageHandler?.holdTextUntilFlush();
             await this.waitForSessionUpdateQuiet(
                 AcpSdkBackend.UPDATE_QUIET_PERIOD_MS,
                 AcpSdkBackend.UPDATE_DRAIN_TIMEOUT_MS
