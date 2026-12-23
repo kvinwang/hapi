@@ -11,6 +11,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import remarkDisableIndentedCode from '@/lib/remark-disable-indented-code'
 import remarkStripCjkAutolink from '@/lib/remark-strip-cjk-autolink'
+import { localizeHostedFileUrl } from '@/lib/hosted-file-url'
 import { cn } from '@/lib/utils'
 import { SyntaxHighlighter } from '@/components/assistant-ui/shiki-highlighter'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
@@ -108,16 +109,18 @@ function Code(props: ComponentPropsWithoutRef<'code'>) {
 }
 
 function A(props: ComponentPropsWithoutRef<'a'>) {
-    const external = !props.href?.startsWith('#')
+    const href = localizeHostedFileUrl(props.href)
+    const external = !href?.startsWith('#')
     const linkProps = {
         ...props,
+        href,
         target: external ? '_blank' : props.target,
         rel: external ? 'noreferrer' : props.rel,
         className: cn('aui-md-a text-[var(--app-link)] underline', props.className)
     }
 
-    return props.href && isUploadedHtml(props.href)
-        ? <UploadedHtmlLink {...linkProps} href={props.href} />
+    return href && isUploadedHtml(href)
+        ? <UploadedHtmlLink {...linkProps} href={href} />
         : <a {...linkProps} />
 }
 
@@ -224,10 +227,11 @@ function Em(props: ComponentPropsWithoutRef<'em'>) {
 }
 
 function Image(props: ComponentPropsWithoutRef<'img'>) {
-    if (props.src) {
+    const src = localizeHostedFileUrl(props.src)
+    if (src) {
         return (
-            <ImageLightbox src={props.src} alt={props.alt}>
-                <img {...props} className={cn('aui-md-img max-w-full rounded', props.className)} />
+            <ImageLightbox src={src} alt={props.alt}>
+                <img {...props} src={src} className={cn('aui-md-img max-w-full rounded', props.className)} />
             </ImageLightbox>
         )
     }
