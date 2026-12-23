@@ -3,8 +3,8 @@ import { io, type Socket } from 'socket.io-client'
 import chalk from 'chalk'
 import { configuration } from '@/configuration'
 import { getAuthToken } from '@/api/auth'
-import { ApiClient } from '@/api/api'
 import { initializeToken } from '@/ui/tokenInit'
+import { resolveMachineId } from '@/utils/resolveMachineId'
 import type { CommandDefinition } from './types'
 
 interface TunnelServerEvents {
@@ -19,48 +19,6 @@ interface TunnelClientEvents {
     'tunnel:request': (data: { tunnelId: string; machineId: string; port: number; host?: string }) => void
     'tunnel:data': (data: { tunnelId: string; data: string }) => void
     'tunnel:close': (data: { tunnelId: string }) => void
-}
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-async function resolveMachineId(input: string): Promise<string> {
-    if (UUID_RE.test(input)) {
-        return input
-    }
-
-    // Treat as hostname or displayName — look up via API
-    const api = await ApiClient.create()
-    const machines = await api.listMachines()
-    const allMatches = machines.filter(m =>
-        m.metadata?.host === input || m.metadata?.displayName === input
-    )
-    // Prefer authenticated machines over anonymous machines when names collide
-    const nonAnonMatches = allMatches.filter(m => !m.anonymous)
-    const matches = nonAnonMatches.length > 0 ? nonAnonMatches : allMatches
-
-    if (matches.length === 0) {
-        console.error(`No machine found matching "${input}"`)
-        console.error('Available machines:')
-        for (const m of machines) {
-            const host = m.metadata?.host ?? 'unknown'
-            const name = m.metadata?.displayName
-            const label = name ? `${name} (${host})` : host
-            console.error(`  ${m.id}  ${label}`)
-        }
-        process.exit(1)
-    }
-
-    if (matches.length > 1) {
-        console.error(`Multiple machines match "${input}":`)
-        for (const m of matches) {
-            const host = m.metadata?.host ?? 'unknown'
-            console.error(`  ${m.id}  ${host}`)
-        }
-        console.error('Please use the machine ID directly.')
-        process.exit(1)
-    }
-
-    return matches[0].id
 }
 
 function parseTarget(target: string): { host?: string; port: number } {

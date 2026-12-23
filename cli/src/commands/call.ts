@@ -4,7 +4,7 @@ import chalk from 'chalk'
 import { configuration } from '@/configuration'
 import { getAuthToken } from '@/api/auth'
 import { initializeToken } from '@/ui/tokenInit'
-import { ApiClient } from '@/api/api'
+import { resolveMachineId } from '@/utils/resolveMachineId'
 import type { CommandDefinition } from './types'
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -21,33 +21,6 @@ interface TunnelClientEvents {
     'tunnel:request': (data: { tunnelId: string; machineId: string; port: number }) => void
     'tunnel:data': (data: { tunnelId: string; data: string }) => void
     'tunnel:close': (data: { tunnelId: string }) => void
-}
-
-// ── Machine resolution ─────────────────────────────────────────────
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-async function resolveMachineId(input: string): Promise<string> {
-    if (UUID_RE.test(input)) return input
-
-    const api = await ApiClient.create()
-    const machines = await api.listMachines()
-    const matches = machines.filter(m =>
-        m.metadata?.host === input || m.metadata?.displayName === input
-    )
-
-    if (matches.length === 0) {
-        console.error(`No machine found matching "${input}"`)
-        process.exit(1)
-    }
-    if (matches.length > 1) {
-        console.error(`Multiple machines match "${input}":`)
-        for (const m of matches) {
-            console.error(`  ${m.id}  ${m.metadata?.displayName ?? m.metadata?.host ?? 'unknown'}`)
-        }
-        process.exit(1)
-    }
-    return matches[0].id
 }
 
 // ── Tunnel NDJSON transport ────────────────────────────────────────
