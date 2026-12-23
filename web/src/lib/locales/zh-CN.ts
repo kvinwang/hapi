@@ -454,7 +454,6 @@ export default {
   'htmlPreview.accessOff': '尚未允许访问 HAPI，请先点击页面下方的“允许访问 HAPI”。',
   'htmlPreview.revoke': '撤销 HAPI 访问',
   'htmlPreview.allowDescription': '页面会重新加载，之后可以用你的身份操作 HAPI：读取会话、发送消息、让 agent 执行命令。只放行你信任的内容。撤销、关闭页面或内容变化后失效。',
-  'htmlPreview.allowConfirm': '允许并重新加载',
 
   // Diff view
   'diff.title': '差异',

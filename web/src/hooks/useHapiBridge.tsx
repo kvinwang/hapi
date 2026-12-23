@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import type { ApiClient } from '@/api/client'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { BRIDGE_FETCH_MESSAGE, BRIDGE_OPEN_MESSAGE, bridgeScript, runBridgeRequest } from '@/lib/hapiBridge'
 import { useTranslation } from '@/lib/use-translation'
 
@@ -17,7 +16,6 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
     const navigate = useNavigate()
     const target = useContext(HapiBridgeContext)
     const [grant, setGrant] = useState<{ html: string; nonce: string } | null>(null)
-    const [confirming, setConfirming] = useState(false)
     const nonce = target && grant?.html === html ? grant?.nonce : undefined
 
     useEffect(() => {
@@ -45,26 +43,15 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
     return {
         script: bridgeScript(target && nonce ? { nonce, sessionId: target.sessionId } : null, t('htmlPreview.accessOff')),
         accessButton: target && html !== null ? (
-            <>
-                <button
-                    type="button"
-                    aria-pressed={Boolean(nonce)}
-                    onClick={() => nonce ? setGrant(null) : setConfirming(true)}
-                    className={`rounded px-1.5 py-1 text-xs transition-colors hover:bg-[var(--app-subtle-bg)] ${nonce ? 'font-medium text-amber-600' : 'text-[var(--app-hint)]'}`}
-                >
-                    {t(nonce ? 'htmlPreview.revoke' : 'htmlPreview.allow')}
-                </button>
-                <ConfirmDialog
-                    isOpen={confirming}
-                    onClose={() => setConfirming(false)}
-                    title={t('htmlPreview.allow')}
-                    description={t('htmlPreview.allowDescription')}
-                    confirmLabel={t('htmlPreview.allowConfirm')}
-                    confirmingLabel={t('htmlPreview.allowConfirm')}
-                    onConfirm={async () => setGrant({ html, nonce: crypto.randomUUID() })}
-                    isPending={false}
-                />
-            </>
+            <button
+                type="button"
+                aria-pressed={Boolean(nonce)}
+                title={nonce ? undefined : t('htmlPreview.allowDescription')}
+                onClick={() => setGrant(nonce ? null : { html, nonce: crypto.randomUUID() })}
+                className={`rounded px-1.5 py-1 text-xs transition-colors hover:bg-[var(--app-subtle-bg)] ${nonce ? 'font-medium text-amber-600' : 'text-[var(--app-hint)]'}`}
+            >
+                {t(nonce ? 'htmlPreview.revoke' : 'htmlPreview.allow')}
+            </button>
         ) : null
     }
 }
