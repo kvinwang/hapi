@@ -41,7 +41,7 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
     }, [target, nonce, frameRef, navigate])
 
     return {
-        script: bridgeScript(target && nonce ? { nonce, sessionId: target.sessionId } : null),
+        script: bridgeScript(target && nonce ? { nonce, sessionId: target.sessionId } : null, t('htmlPreview.accessOff')),
         accessButton: target && html !== null ? (
             <>
                 <button

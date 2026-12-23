@@ -36,11 +36,11 @@ export async function runBridgeRequest(api: ApiClient, { path, method, body }: B
  * Script defining `window.hapi` inside a sandboxed page. The nonce ties requests to this document: if the frame
  * navigates elsewhere, the new page shares the same window but cannot use the grant.
  */
-export function bridgeScript(grant: BridgeGrant | null): string {
+export function bridgeScript(grant: BridgeGrant | null, deniedMessage: string): string {
     return `<script>(() => {
     const grant = ${JSON.stringify(grant)}
     const requireGrant = () => {
-        if (!grant) throw new Error('HAPI access is off. Click "Allow HAPI access" below this page first.')
+        if (!grant) throw new Error(${JSON.stringify(deniedMessage)})
     }
     window.hapi = {
         allowed: grant !== null,
