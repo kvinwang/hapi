@@ -26,7 +26,9 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
             if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
             if (event.data?.nonce !== nonce) return
             if (event.data.type === BRIDGE_OPEN_MESSAGE) {
-                void navigate({ to: '/sessions/$sessionId', params: { sessionId: event.data.sessionId } })
+                const { sessionId, newTab } = event.data
+                if (newTab) window.open(`/sessions/${encodeURIComponent(sessionId)}`, '_blank', 'noopener')
+                else void navigate({ to: '/sessions/$sessionId', params: { sessionId } })
                 return
             }
             if (event.data.type !== BRIDGE_FETCH_MESSAGE) return

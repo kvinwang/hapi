@@ -45,9 +45,9 @@ export function bridgeScript(grant: BridgeGrant | null, deniedMessage: string): 
     window.hapi = {
         allowed: grant !== null,
         sessionId: grant?.sessionId ?? null,
-        openSession: (sessionId) => {
+        openSession: (sessionId, { newTab = false } = {}) => {
             requireGrant()
-            parent.postMessage({ type: '${BRIDGE_OPEN_MESSAGE}', nonce: grant.nonce, sessionId: String(sessionId) }, '*')
+            parent.postMessage({ type: '${BRIDGE_OPEN_MESSAGE}', nonce: grant.nonce, sessionId: String(sessionId), newTab }, '*')
         },
         fetch: (path, { method, body } = {}) => new Promise((resolve, reject) => {
             requireGrant()
