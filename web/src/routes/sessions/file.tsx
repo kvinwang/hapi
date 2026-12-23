@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearch } from '@tanstack/react-router'
 import type { GitCommandResponse } from '@/types/api'
+import { HtmlPreview, isHtmlPreviewable } from '@/components/HtmlPreview'
 import { FileIcon } from '@/components/FileIcon'
 import { CopyIcon, CheckIcon, CloseIcon } from '@/components/icons'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -13,6 +14,8 @@ import { useTextSelection } from '@/hooks/useTextSelection'
 import { queryKeys } from '@/lib/query-keys'
 import { langAlias, useShikiLineHighlighter } from '@/lib/shiki'
 import { decodeBase64 } from '@/lib/utils'
+
+type DisplayMode = 'diff' | 'file' | 'preview'
 
 type Annotation = {
     id: string
@@ -215,7 +218,12 @@ export default function FilePage() {
         && decodedContent.length > 0
         && contentSizeBytes <= MAX_COPYABLE_FILE_BYTES
 
-    const [displayMode, setDisplayMode] = useState<'diff' | 'file'>('diff')
+    const [displayMode, setDisplayMode] = useState<DisplayMode>('diff')
+    const displayModes: DisplayMode[] = [
+        ...(diffContent ? ['diff' as const] : []),
+        'file',
+        ...(decodedContent && !binaryFile && isHtmlPreviewable(filePath) ? ['preview' as const] : [])
+    ]
 
     // Annotation state
     const [annotations, setAnnotations] = useState<Annotation[]>([])
@@ -321,29 +329,25 @@ export default function FilePage() {
                 </div>
             </div>
 
-            {diffContent && !isDirectory ? (
+            {displayModes.length > 1 && !isDirectory ? (
                 <div className="bg-[var(--app-bg)]">
                     <div className="mx-auto w-full max-w-content px-3 py-2 flex items-center gap-2 border-b border-[var(--app-divider)]">
-                        <button
-                            type="button"
-                            onClick={() => setDisplayMode('diff')}
-                            className={`rounded px-3 py-1 text-xs font-semibold ${displayMode === 'diff' ? 'bg-[var(--app-button)] text-[var(--app-button-text)] opacity-80' : 'bg-[var(--app-subtle-bg)] text-[var(--app-hint)]'}`}
-                        >
-                            Diff
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setDisplayMode('file')}
-                            className={`rounded px-3 py-1 text-xs font-semibold ${displayMode === 'file' ? 'bg-[var(--app-button)] text-[var(--app-button-text)] opacity-80' : 'bg-[var(--app-subtle-bg)] text-[var(--app-hint)]'}`}
-                        >
-                            File
-                        </button>
+                        {displayModes.map((mode) => (
+                            <button
+                                key={mode}
+                                type="button"
+                                onClick={() => setDisplayMode(mode)}
+                                className={`rounded px-3 py-1 text-xs font-semibold capitalize ${displayMode === mode ? 'bg-[var(--app-button)] text-[var(--app-button-text)] opacity-80' : 'bg-[var(--app-subtle-bg)] text-[var(--app-hint)]'}`}
+                            >
+                                {mode}
+                            </button>
+                        ))}
                     </div>
                 </div>
             ) : null}
 
             <div className="app-scroll-y flex-1 min-h-0">
-                <div className="w-full p-4">
+                <div className={`w-full p-4 ${displayMode === 'preview' ? 'h-full' : ''}`}>
                     {missingPath ? (
                         <div className="text-sm text-[var(--app-hint)]">No file path provided.</div>
                     ) : loading ? (
@@ -373,6 +377,8 @@ export default function FilePage() {
                         <div className="text-sm text-[var(--app-hint)]">
                             This looks like a binary file. It cannot be displayed.
                         </div>
+                    ) : displayMode === 'preview' ? (
+                        <HtmlPreview html={decodedContent} className="rounded-md" />
                     ) : displayMode === 'file' ? (
                         decodedContent ? (
                             <>

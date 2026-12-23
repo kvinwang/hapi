@@ -445,6 +445,10 @@ export default {
   // Code block
   'code.copy': 'Copy',
 
+  // HTML preview
+  'htmlPreview.title': 'HTML preview',
+  'htmlPreview.open': 'Preview',
+
   // Diff view
   'diff.title': 'Diff',
   'diff.view': 'View',

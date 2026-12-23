@@ -16,6 +16,7 @@ import { SyntaxHighlighter } from '@/components/assistant-ui/shiki-highlighter'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useWordWrap, toggleWordWrap } from '@/hooks/useWordWrap'
 import { CopyIcon, CheckIcon, WrapIcon } from '@/components/icons'
+import { HtmlPreviewButton, isHtmlPreviewable } from '@/components/HtmlPreview'
 import { ImageLightbox } from '@/components/ui/ImageLightbox'
 import { normalizeLatexDelimiters } from '@/lib/normalize-latex-delimiters'
 
@@ -35,6 +36,7 @@ function CodeHeader(props: CodeHeaderProps) {
                 {language}
             </div>
             <div className="flex items-center gap-0.5">
+                {isHtmlPreviewable(language) ? <HtmlPreviewButton html={props.code} /> : null}
                 <button
                     type="button"
                     onClick={toggleWordWrap}

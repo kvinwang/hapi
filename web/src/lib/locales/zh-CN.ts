@@ -445,6 +445,10 @@ export default {
   // Code block
   'code.copy': '复制',
 
+  // HTML preview
+  'htmlPreview.title': 'HTML 预览',
+  'htmlPreview.open': '预览',
+
   // Diff view
   'diff.title': '差异',
   'diff.view': '查看',
