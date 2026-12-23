@@ -4,9 +4,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '
 import { useTranslation } from '@/lib/use-translation'
 import { cn } from '@/lib/utils'
 
-/** Accepts either a code fence language or a file path. */
-export function isHtmlPreviewable(languageOrPath: string): boolean {
-    return /(^|\.)(html?|svg)$/i.test(languageOrPath)
+export function isHtmlPreviewable(path: string): boolean {
+    return /\.(html?|svg)$/i.test(path)
 }
 
 // Never add allow-same-origin: the markup is untrusted and would gain access to the app's origin and tokens.
@@ -24,7 +23,7 @@ export function HtmlPreview(props: { html: string; className?: string }) {
     )
 }
 
-export function HtmlPreviewButton(props: { html: string }) {
+export function HtmlPreviewButton(props: { html: string; label?: string }) {
     const { t } = useTranslation()
     // Snapshot on open, so a block that is still streaming does not reload the frame on every token.
     const [snapshot, setSnapshot] = useState<string | null>(null)
@@ -37,7 +36,7 @@ export function HtmlPreviewButton(props: { html: string }) {
                     className="flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-[var(--app-link)] transition-colors hover:bg-[var(--app-subtle-bg)]"
                 >
                     <EyeIcon className="h-3.5 w-3.5" open />
-                    {t('htmlPreview.open')}
+                    {props.label ?? t('htmlPreview.open')}
                 </button>
             </DialogTrigger>
             <DialogContent

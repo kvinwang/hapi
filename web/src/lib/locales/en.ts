@@ -448,6 +448,8 @@ export default {
   // HTML preview
   'htmlPreview.title': 'HTML preview',
   'htmlPreview.open': 'Preview',
+  'htmlPreview.code': 'Code',
+  'htmlPreview.expand': 'Expand',
 
   // Diff view
   'diff.title': 'Diff',

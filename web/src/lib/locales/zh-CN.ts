@@ -448,6 +448,8 @@ export default {
   // HTML preview
   'htmlPreview.title': 'HTML 预览',
   'htmlPreview.open': '预览',
+  'htmlPreview.code': '代码',
+  'htmlPreview.expand': '放大',
 
   // Diff view
   'diff.title': '差异',

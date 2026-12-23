@@ -16,7 +16,7 @@ import { SyntaxHighlighter } from '@/components/assistant-ui/shiki-highlighter'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useWordWrap, toggleWordWrap } from '@/hooks/useWordWrap'
 import { CopyIcon, CheckIcon, WrapIcon } from '@/components/icons'
-import { HtmlPreviewButton, isHtmlPreviewable } from '@/components/HtmlPreview'
+import { InlineHtml } from '@/components/InlineHtml'
 import { ImageLightbox } from '@/components/ui/ImageLightbox'
 import { normalizeLatexDelimiters } from '@/lib/normalize-latex-delimiters'
 
@@ -36,7 +36,6 @@ function CodeHeader(props: CodeHeaderProps) {
                 {language}
             </div>
             <div className="flex items-center gap-0.5">
-                {isHtmlPreviewable(language) ? <HtmlPreviewButton html={props.code} /> : null}
                 <button
                     type="button"
                     onClick={toggleWordWrap}
@@ -262,6 +261,13 @@ export const defaultComponents = memoizeMarkdownComponents({
     img: Image,
 } as const)
 
+const inlineHtmlComponents = { CodeHeader: () => null, SyntaxHighlighter: InlineHtml }
+
+export const MARKDOWN_LANGUAGE_COMPONENTS = {
+    html: inlineHtmlComponents,
+    svg: inlineHtmlComponents
+} satisfies NonNullable<MarkdownTextPrimitiveProps['componentsByLanguage']>
+
 export function MarkdownText() {
     return (
         <MarkdownTextPrimitive
@@ -270,6 +276,7 @@ export function MarkdownText() {
             remarkPlugins={MARKDOWN_PLUGINS}
             rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
             components={defaultComponents}
+            componentsByLanguage={MARKDOWN_LANGUAGE_COMPONENTS}
             className={cn('aui-md min-w-0 w-full max-w-full [overflow-wrap:anywhere] text-base')}
         />
     )

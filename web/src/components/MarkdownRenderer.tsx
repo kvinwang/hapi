@@ -1,7 +1,7 @@
 import type { MarkdownTextPrimitiveProps } from '@assistant-ui/react-markdown'
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown'
 import { TextMessagePartProvider } from '@assistant-ui/react'
-import { MARKDOWN_PLUGINS, MARKDOWN_REHYPE_PLUGINS, defaultComponents } from '@/components/assistant-ui/markdown-text'
+import { MARKDOWN_LANGUAGE_COMPONENTS, MARKDOWN_PLUGINS, MARKDOWN_REHYPE_PLUGINS, defaultComponents } from '@/components/assistant-ui/markdown-text'
 import { cn } from '@/lib/utils'
 import { normalizeLatexDelimiters } from '@/lib/normalize-latex-delimiters'
 
@@ -24,6 +24,7 @@ function MarkdownContent(props: MarkdownRendererProps) {
                 remarkPlugins={props.remarkPlugins ? [...MARKDOWN_PLUGINS, ...props.remarkPlugins] : MARKDOWN_PLUGINS}
                 rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
                 components={mergedComponents}
+                componentsByLanguage={MARKDOWN_LANGUAGE_COMPONENTS}
                 className={cn('aui-md min-w-0 w-full max-w-full [overflow-wrap:anywhere] text-base')}
             />
         </TextMessagePartProvider>
