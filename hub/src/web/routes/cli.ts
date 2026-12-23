@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { PROTOCOL_VERSION, toSessionSummary } from '@hapi/protocol'
 import type { AuthService } from '../../auth/authService'
 import { hasPermission } from '../../auth/permissions'
+import { configuration } from '../../configuration'
 import type { Store } from '../../store'
 import type { Permission } from '../../store/types'
 import type { Machine, Session, SyncEngine } from '../../sync/syncEngine'
@@ -526,7 +527,9 @@ export function createCliRoutes(
                 if (mimeType) meta.mimeType = mimeType
                 await Bun.write(join(sessionDir, `${fileId}.meta.json`), JSON.stringify(meta))
 
-                const url = `/api/files/${sessionId}/${fileId}`
+                const path = `/api/files/${sessionId}/${fileId}`
+                // The default public URL is localhost, which remote browsers cannot reach.
+                const url = configuration.sources.publicUrl === 'default' ? path : new URL(path, configuration.publicUrl).href
                 return c.json({ id, url })
             } catch (error) {
                 return c.json({
