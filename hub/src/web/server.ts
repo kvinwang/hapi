@@ -297,7 +297,7 @@ function createWebApp(options: {
 
     const filesDir = join(configuration.dataDir, 'files')
     const inspect = new InspectBroker(options.getSseManager)
-    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir, inspect, options.anonymousMachines))
+    app.route('/cli', createCliRoutes(options.getSyncEngine, options.authService, filesDir, inspect, options.anonymousMachines, options.store))
 
     app.route('/api', createAuthRoutes(options.store, options.authService))
     app.route('/api', createBindRoutes(options.store, options.authService))

@@ -34,13 +34,17 @@ function readJsonList<T>(store: Store, namespace: string, key: string, schema: z
     }
 }
 
+export function readFavoriteLists(store: Store, namespace: string) {
+    return readJsonList(store, namespace, 'favoriteLists', favoriteListsSchema)
+}
+
 export function createPreferencesRoutes(store: Store): Hono<WebAppEnv> {
     const app = new Hono<WebAppEnv>()
 
     const readPreferences = (namespace: string) => ({
         systemPrompt: store.preferences.get(namespace, 'systemPrompt') ?? '',
         quickPhrases: readJsonList(store, namespace, 'quickPhrases', quickPhrasesSchema),
-        favoriteLists: readJsonList(store, namespace, 'favoriteLists', favoriteListsSchema),
+        favoriteLists: readFavoriteLists(store, namespace),
         // The key itself never leaves the hub.
         dashscopeConfigured: store.preferences.get(namespace, 'dashscopeApiKey') !== null,
         autoCompactMinTokens: autoCompactMinTokens(store.preferences.get(namespace, AUTO_COMPACT_PREFERENCE))

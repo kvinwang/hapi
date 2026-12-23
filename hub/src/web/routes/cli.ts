@@ -7,9 +7,11 @@ import { randomUUID } from 'node:crypto'
 import { PROTOCOL_VERSION, toSessionSummary } from '@hapi/protocol'
 import type { AuthService } from '../../auth/authService'
 import { hasPermission } from '../../auth/permissions'
+import type { Store } from '../../store'
 import type { Permission } from '../../store/types'
 import type { Machine, Session, SyncEngine } from '../../sync/syncEngine'
 import { resumeErrorStatus } from './guards'
+import { readFavoriteLists } from './preferences'
 import type { InspectBroker } from '../../inspect/inspectBroker'
 import type { AnonymousMachineRegistry } from '../../socket/anonymousMachineRegistry'
 
@@ -125,7 +127,8 @@ export function createCliRoutes(
     authService: AuthService,
     filesDir?: string,
     inspect?: InspectBroker,
-    anonymousMachines?: AnonymousMachineRegistry
+    anonymousMachines?: AnonymousMachineRegistry,
+    store?: Store
 ): Hono<CliEnv> {
     const app = new Hono<CliEnv>()
 
@@ -182,10 +185,13 @@ export function createCliRoutes(
 
         const activeOnly = parseBooleanQuery(c.req.query('active'))
         const includeSubagents = parseBooleanQuery(c.req.query('subagents'))
-        const sessions = engine.getSessionsByNamespace(c.get('namespace'))
+        const namespace = c.get('namespace')
+        const listNames = new Map(store && readFavoriteLists(store, namespace).map(list => [list.id, list.name]))
+        const listIds = store?.sessions.getSessionListIds(namespace)
+        const sessions = engine.getSessionsByNamespace(namespace)
             .filter(s => (!activeOnly || s.active) && (includeSubagents || !s.metadata?.subagent))
             .sort((a, b) => Number(b.active) - Number(a.active) || b.updatedAt - a.updatedAt)
-            .map(toSessionSummary)
+            .map(s => ({ ...toSessionSummary(s), lists: listIds?.get(s.id)?.map(id => listNames.get(id) ?? id) ?? [] }))
         return c.json({ sessions })
     })
 

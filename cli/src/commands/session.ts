@@ -560,7 +560,7 @@ function printSessionList(sessions: SessionListItem[], machineNames: Map<string,
         const updatedAt = new Date(session.updatedAt).toISOString().slice(0, 16).replace('T', ' ')
         const machine = metadata?.machineId ? machineNames.get(metadata.machineId) ?? metadata.machineId : '-'
         const title = metadata?.summary?.text ?? metadata?.name ?? ''
-        console.log(`${status}  ${chalk.bold(session.id)}  ${chalk.gray(updatedAt)}  ${metadata?.flavor ?? '-'}  ${machine}  ${metadata?.path ?? '-'}`)
+        console.log(`${status}  ${chalk.bold(session.id)}  ${chalk.gray(updatedAt)}  ${metadata?.flavor ?? '-'}  ${machine}  ${metadata?.path ?? '-'}${session.lists?.length ? `  [${session.lists.join(', ')}]` : ''}`)
         if (title) {
             console.log(`          ${trimForDisplay(title, 120)}`)
         }

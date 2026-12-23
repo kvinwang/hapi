@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import type { ApiClient } from '@/api/client'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { BRIDGE_MESSAGE, bridgeScript, runBridgeRequest } from '@/lib/hapiBridge'
+import { BRIDGE_FETCH_MESSAGE, BRIDGE_OPEN_MESSAGE, bridgeScript, runBridgeRequest } from '@/lib/hapiBridge'
 import { useTranslation } from '@/lib/use-translation'
 
 /** Set where sandboxed pages may be granted HAPI access; absent on public shared pages. */
@@ -13,6 +14,7 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
     accessButton: ReactNode
 } {
     const { t } = useTranslation()
+    const navigate = useNavigate()
     const target = useContext(HapiBridgeContext)
     const [grant, setGrant] = useState<{ html: string; nonce: string } | null>(null)
     const [confirming, setConfirming] = useState(false)
@@ -22,7 +24,12 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
         if (!target || !nonce) return
         const onMessage = (event: MessageEvent) => {
             if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
-            if (event.data?.type !== BRIDGE_MESSAGE || event.data.nonce !== nonce) return
+            if (event.data?.nonce !== nonce) return
+            if (event.data.type === BRIDGE_OPEN_MESSAGE) {
+                void navigate({ to: '/sessions/$sessionId', params: { sessionId: event.data.sessionId } })
+                return
+            }
+            if (event.data.type !== BRIDGE_FETCH_MESSAGE) return
             const [port] = event.ports
             runBridgeRequest(target.api, event.data).then(
                 (response) => port.postMessage(response),
@@ -31,7 +38,7 @@ export function useHapiBridge(html: string | null, frameRef: RefObject<HTMLIFram
         }
         window.addEventListener('message', onMessage)
         return () => window.removeEventListener('message', onMessage)
-    }, [target, nonce, frameRef])
+    }, [target, nonce, frameRef, navigate])
 
     return {
         script: bridgeScript(target && nonce ? { nonce, sessionId: target.sessionId } : null),

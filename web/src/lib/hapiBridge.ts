@@ -1,6 +1,7 @@
 import type { ApiClient } from '@/api/client'
 
-export const BRIDGE_MESSAGE = 'hapi-bridge-fetch'
+export const BRIDGE_FETCH_MESSAGE = 'hapi-bridge-fetch'
+export const BRIDGE_OPEN_MESSAGE = 'hapi-bridge-open'
 
 const ALLOWED_ROOTS = new Set(['sessions', 'threads', 'machines', 'sync'])
 // These hand out credentials or access that would outlive the grant.
@@ -38,11 +39,18 @@ export async function runBridgeRequest(api: ApiClient, { path, method, body }: B
 export function bridgeScript(grant: BridgeGrant | null): string {
     return `<script>(() => {
     const grant = ${JSON.stringify(grant)}
+    const requireGrant = () => {
+        if (!grant) throw new Error('HAPI access is off. Click "Allow HAPI access" below this page first.')
+    }
     window.hapi = {
         allowed: grant !== null,
         sessionId: grant?.sessionId ?? null,
+        openSession: (sessionId) => {
+            requireGrant()
+            parent.postMessage({ type: '${BRIDGE_OPEN_MESSAGE}', nonce: grant.nonce, sessionId: String(sessionId) }, '*')
+        },
         fetch: (path, { method, body } = {}) => new Promise((resolve, reject) => {
-            if (!grant) throw new Error('HAPI access is off. Click "Allow HAPI access" below this page first.')
+            requireGrant()
             const { port1, port2 } = new MessageChannel()
             port1.onmessage = ({ data }) => {
                 port1.close()
@@ -50,7 +58,7 @@ export function bridgeScript(grant: BridgeGrant | null): string {
                 else resolve(new Response(data.body || null, { status: data.status, headers: { 'content-type': data.contentType } }))
             }
             parent.postMessage({
-                type: '${BRIDGE_MESSAGE}', nonce: grant.nonce, path: String(path), method,
+                type: '${BRIDGE_FETCH_MESSAGE}', nonce: grant.nonce, path: String(path), method,
                 body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body)
             }, '*', [port2])
         })

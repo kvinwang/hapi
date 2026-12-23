@@ -153,6 +153,7 @@ export const ListSessionsResponseSchema = z.object({
         thinking: z.boolean(),
         updatedAt: z.number(),
         pendingRequestsCount: z.number(),
+        lists: z.array(z.string()).optional(),
         metadata: z.object({
             name: z.string().optional(),
             path: z.string(),
