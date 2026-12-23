@@ -109,6 +109,11 @@ export function createFileRoutes(filesDir: string, store: Store, authService: Au
         const headers: Record<string, string> = {
             'Content-Type': mimeType,
             'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+        }
+        // Uploaded pages must not run with the app's origin. Browsers' PDF viewers do not work in a sandbox.
+        if (mimeType !== 'application/pdf') {
+            headers['Content-Security-Policy'] = 'sandbox allow-scripts allow-forms allow-modals allow-popups'
         }
 
         // For non-inline types, trigger browser download dialog

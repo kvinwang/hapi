@@ -450,6 +450,10 @@ export default {
   'htmlPreview.open': 'Preview',
   'htmlPreview.code': 'Code',
   'htmlPreview.expand': 'Expand',
+  'htmlPreview.allow': 'Allow HAPI access',
+  'htmlPreview.revoke': 'Revoke HAPI access',
+  'htmlPreview.allowDescription': 'The page reloads and can then use HAPI as you: read sessions, send messages and make agents run commands. Only allow pages you trust. Access ends when you revoke it, or when the page closes or changes.',
+  'htmlPreview.allowConfirm': 'Allow and reload',
 
   // Diff view
   'diff.title': 'Diff',

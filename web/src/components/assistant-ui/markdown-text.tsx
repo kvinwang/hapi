@@ -16,6 +16,7 @@ import { SyntaxHighlighter } from '@/components/assistant-ui/shiki-highlighter'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useWordWrap, toggleWordWrap } from '@/hooks/useWordWrap'
 import { CopyIcon, CheckIcon, WrapIcon } from '@/components/icons'
+import { isUploadedHtml, UploadedHtmlLink } from '@/components/HtmlPreview'
 import { InlineHtml } from '@/components/InlineHtml'
 import { ImageLightbox } from '@/components/ui/ImageLightbox'
 import { normalizeLatexDelimiters } from '@/lib/normalize-latex-delimiters'
@@ -108,15 +109,16 @@ function Code(props: ComponentPropsWithoutRef<'code'>) {
 
 function A(props: ComponentPropsWithoutRef<'a'>) {
     const external = !props.href?.startsWith('#')
+    const linkProps = {
+        ...props,
+        target: external ? '_blank' : props.target,
+        rel: external ? 'noreferrer' : props.rel,
+        className: cn('aui-md-a text-[var(--app-link)] underline', props.className)
+    }
 
-    return (
-        <a
-            {...props}
-            target={external ? '_blank' : props.target}
-            rel={external ? 'noreferrer' : props.rel}
-            className={cn('aui-md-a text-[var(--app-link)] underline', props.className)}
-        />
-    )
+    return props.href && isUploadedHtml(props.href)
+        ? <UploadedHtmlLink {...linkProps} href={props.href} />
+        : <a {...linkProps} />
 }
 
 function Paragraph(props: ComponentPropsWithoutRef<'p'>) {

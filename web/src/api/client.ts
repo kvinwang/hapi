@@ -127,11 +127,8 @@ export class ApiClient {
         return this.request<T>(`/api/threads${path}`, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) })
     }
 
-    private async request<T>(
-        path: string,
-        init?: RequestInit,
-        attempt: number = 0,
-    ): Promise<T> {
+    /** Authenticated fetch that refreshes an expired session once and leaves error statuses to the caller. */
+    async fetch(path: string, init?: RequestInit, attempt: number = 0): Promise<Response> {
         const headers = new Headers(init?.headers)
         const accessToken = this.getAccessToken?.()
         if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
@@ -145,13 +142,16 @@ export class ApiClient {
             credentials: 'include',
         })
 
+        if (res.status === 401 && attempt === 0 && await this.onUnauthorized?.()) {
+            return await this.fetch(path, init, attempt + 1)
+        }
+        return res
+    }
+
+    private async request<T>(path: string, init?: RequestInit): Promise<T> {
+        const res = await this.fetch(path, init)
+
         if (res.status === 401) {
-            if (attempt === 0 && this.onUnauthorized) {
-                const refreshed = await this.onUnauthorized()
-                if (refreshed) {
-                    return await this.request<T>(path, init, attempt + 1)
-                }
-            }
             throw new ApiError('Session expired. Please sign in again.', 401)
         }
 

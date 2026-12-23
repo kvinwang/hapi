@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown'
 import { CodeBlock } from '@/components/CodeBlock'
 import { HtmlPreviewButton } from '@/components/HtmlPreview'
+import { useHapiBridge } from '@/hooks/useHapiBridge'
 import { useNearViewport } from '@/hooks/useNearViewport'
 import { useTheme } from '@/hooks/useTheme'
 import { useTranslation } from '@/lib/use-translation'
@@ -12,12 +13,13 @@ const STREAM_SETTLE_MS = 500
 // Runs without a click, so unlike HtmlPreview it may not load external resources.
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"
 
-function buildDocument(html: string, colorScheme: string): string {
+function buildDocument(html: string, colorScheme: string, script: string): string {
     // The page must size to its content: a viewport-relative root would never report its natural height.
     return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:${colorScheme}}html,body{height:auto!important;min-height:0!important}</style>
 <script>new ResizeObserver(([entry]) => parent.postMessage({ type: '${HEIGHT_MESSAGE}', height: entry.target.offsetHeight }, '*')).observe(document.documentElement)</script>
+${script}
 ${html}`
 }
 
@@ -30,6 +32,7 @@ export function InlineHtml({ code }: SyntaxHighlighterProps) {
     const [html, setHtml] = useState<string | null>(null)
     const [height, setHeight] = useState(320)
     const [showCode, setShowCode] = useState(false)
+    const { script, accessButton } = useHapiBridge(html, frameRef)
 
     // Wait for a streaming block to settle instead of reloading the frame on every token.
     useEffect(() => {
@@ -54,7 +57,7 @@ export function InlineHtml({ code }: SyntaxHighlighterProps) {
                     <iframe
                         ref={frameRef}
                         title={t('htmlPreview.title')}
-                        srcDoc={buildDocument(html, colorScheme)}
+                        srcDoc={buildDocument(html, colorScheme, script)}
                         sandbox="allow-scripts"
                         referrerPolicy="no-referrer"
                         className="h-full w-full border-0"
@@ -65,6 +68,7 @@ export function InlineHtml({ code }: SyntaxHighlighterProps) {
                 )}
             </div>
             <div className="flex justify-end">
+                {accessButton}
                 <button
                     type="button"
                     aria-expanded={showCode}

@@ -8,6 +8,7 @@ import { CopyIcon, CheckIcon, CloseIcon } from '@/components/icons'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useAppContext } from '@/lib/app-context'
+import { HapiBridgeContext } from '@/hooks/useHapiBridge'
 import { useAppGoBack } from '@/hooks/useAppGoBack'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useTextSelection } from '@/hooks/useTextSelection'
@@ -218,6 +219,7 @@ export default function FilePage() {
         && decodedContent.length > 0
         && contentSizeBytes <= MAX_COPYABLE_FILE_BYTES
 
+    const bridgeTarget = useMemo(() => ({ api, sessionId }), [api, sessionId])
     const [displayMode, setDisplayMode] = useState<DisplayMode>('diff')
     const displayModes: DisplayMode[] = [
         ...(diffContent ? ['diff' as const] : []),
@@ -378,7 +380,9 @@ export default function FilePage() {
                             This looks like a binary file. It cannot be displayed.
                         </div>
                     ) : displayMode === 'preview' ? (
-                        <HtmlPreview html={decodedContent} className="rounded-md" />
+                        <HapiBridgeContext.Provider value={bridgeTarget}>
+                            <HtmlPreview html={decodedContent} />
+                        </HapiBridgeContext.Provider>
                     ) : displayMode === 'file' ? (
                         decodedContent ? (
                             <>

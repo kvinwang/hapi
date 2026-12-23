@@ -4,6 +4,7 @@ import { ThreadPrimitive } from '@assistant-ui/react'
 import type { ApiClient } from '@/api/client'
 import type { SessionMetadataSummary } from '@/types/api'
 import { HappyChatProvider } from '@/components/AssistantChat/context'
+import { HapiBridgeContext } from '@/hooks/useHapiBridge'
 import type { UsageData } from '@hapi/protocol/chat'
 import { HappyAssistantMessage } from '@/components/AssistantChat/messages/AssistantMessage'
 import { HappyUserMessage } from '@/components/AssistantChat/messages/UserMessage'
@@ -1285,14 +1286,21 @@ export function HappyThread(props: {
         props.trimMode
     ])
 
+    const bridgeTarget = useMemo(
+        () => props.api && !props.staticView ? { api: props.api, sessionId: props.sessionId } : null,
+        [props.api, props.sessionId, props.staticView]
+    )
+
     return (
         <HappyChatProvider value={chatContextValue}>
-            <ThreadPrimitive.Root className="doc-flow flex min-h-0 flex-1 flex-col relative">
-                {viewportContent}
-                {showNewMessagesIndicator ? (
-                    <NewMessagesIndicator count={props.pendingCount} showGoLatest={!isAtBottom} isLoading={isGoingLatest} fixed={documentScroll} onClick={goToLatest} />
-                ) : null}
-            </ThreadPrimitive.Root>
+            <HapiBridgeContext.Provider value={bridgeTarget}>
+                <ThreadPrimitive.Root className="doc-flow flex min-h-0 flex-1 flex-col relative">
+                    {viewportContent}
+                    {showNewMessagesIndicator ? (
+                        <NewMessagesIndicator count={props.pendingCount} showGoLatest={!isAtBottom} isLoading={isGoingLatest} fixed={documentScroll} onClick={goToLatest} />
+                    ) : null}
+                </ThreadPrimitive.Root>
+            </HapiBridgeContext.Provider>
         </HappyChatProvider>
     )
 }
