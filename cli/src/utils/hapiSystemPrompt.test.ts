@@ -12,7 +12,7 @@ describe('hapiSystemPrompt', () => {
 
     it('uses unified CLI upload instructions', () => {
         expect(hapiSystemPrompt).toContain('hapi upload --name');
-        expect(hapiSystemPrompt).toContain('This command prints a URL.');
+        expect(hapiSystemPrompt).toContain('This command prints a relative URL');
         expect(hapiSystemPrompt).not.toContain('upload_file');
     });
 });
