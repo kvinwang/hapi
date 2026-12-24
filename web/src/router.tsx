@@ -72,7 +72,7 @@ import { GuestSessionShell } from '@/routes/guest-session'
 import SharedSessionsPage from '@/routes/shared-sessions'
 import QrConfirmPage from '@/routes/qr-confirm'
 import { useFavoriteLists } from '@/hooks/useFavoriteLists'
-import { DEFAULT_FAVORITE_LIST_ID } from '@hapi/protocol'
+import { setSessionListFilter, useSessionListFilter } from '@/hooks/useSessionListFilter'
 
 function BackIcon(props: { className?: string }) {
     return (
@@ -157,24 +157,8 @@ function SessionsPage() {
 
     const [collapseAllToken, setCollapseAllToken] = useState(0)
     const [tagSearch, setTagSearch] = useState('')
-    const LIST_FILTER_STORAGE_KEY = 'hapi:sessions:list-filter'
-    const [listFilter, setListFilter] = useState(() => {
-        try {
-            return localStorage.getItem(LIST_FILTER_STORAGE_KEY) ?? 'all'
-        } catch {
-            return 'all'
-        }
-    })
-    useEffect(() => {
-        try {
-            localStorage.setItem(LIST_FILTER_STORAGE_KEY, listFilter)
-        } catch { /* ignore */ }
-    }, [listFilter])
     const favoriteLists = useFavoriteLists(api)
-    const effectiveListFilter = ['all', 'favorites', DEFAULT_FAVORITE_LIST_ID].includes(listFilter)
-        || favoriteLists.lists.some(list => list.id === listFilter)
-        ? listFilter
-        : 'all'
+    const listFilter = useSessionListFilter(favoriteLists.lists)
     const archivedFilteredSessions = useMemo(() => {
         if (!hideArchived) return sessions
         // Keep active sessions + dead ancestors of active sessions (to preserve tree hierarchy)
@@ -191,8 +175,8 @@ function SessionsPage() {
         return sessions.filter(s => keepIds.has(s.id))
     }, [sessions, hideArchived])
     const filteredSessions = useMemo(() => filterSessionList({
-        sessions, archivedFilteredSessions, tagSearch, listFilter: effectiveListFilter, unreadOnly
-    }), [archivedFilteredSessions, sessions, tagSearch, effectiveListFilter, unreadOnly])
+        sessions, archivedFilteredSessions, tagSearch, listFilter, unreadOnly
+    }), [archivedFilteredSessions, sessions, tagSearch, listFilter, unreadOnly])
     const unreadCount = useMemo(() => sessions.filter(isSessionUnread).length, [sessions])
     const projectCount = new Set(filteredSessions.map(s => s.metadata?.worktree?.basePath ?? s.metadata?.path ?? 'Other')).size
     const selectedSessionId = layout.selectedId ?? null
@@ -206,7 +190,7 @@ function SessionsPage() {
                         {!guest && <div className="mb-2"><ConversationTabs active="sessions" /></div>}
                         <SessionListToolbar
                             hideArchived={hideArchived}
-                            listFilter={effectiveListFilter}
+                            listFilter={listFilter}
                             lists={favoriteLists.lists}
                             unreadOnly={unreadOnly}
                             unreadCount={unreadCount}
@@ -214,7 +198,7 @@ function SessionsPage() {
                             isRefreshing={isRefreshing}
                             onToggleArchived={() => setHideArchived(value => !value)}
                             onToggleUnread={() => setUnreadOnly(value => !value)}
-                            onListFilterChange={setListFilter}
+                            onListFilterChange={setSessionListFilter}
                             onNewList={() => {
                                 const name = window.prompt(t('sessions.list.new'))?.trim()
                                 if (name) void favoriteLists.create(name)
@@ -248,7 +232,7 @@ function SessionsPage() {
                             <div className="text-sm text-red-600">{error}</div>
                         </div>
                     ) : null}
-                    {showSidebar && (effectiveListFilter !== 'all' && filteredSessions.length === 0 && !isLoading ? (
+                    {showSidebar && (listFilter !== 'all' && filteredSessions.length === 0 && !isLoading ? (
                         <div className="px-4 py-8 text-center text-sm text-[var(--app-hint)]">
                             <p>{t('sessions.noFavorites')}</p>
                             <p className="mt-2">{t('sessions.noFavoritesHint')}</p>

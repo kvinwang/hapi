@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { DEFAULT_FAVORITE_LIST_ID } from '@hapi/protocol'
 import type { ApiClient } from '@/api/client'
 import type { Machine } from '@/types/api'
 import { queryKeys } from '@/lib/query-keys'
@@ -11,12 +12,15 @@ import { useSessions } from '@/hooks/queries/useSessions'
 import { useCredentials } from '@/hooks/queries/useCredentials'
 import { useActiveSuggestions, type Suggestion } from '@/hooks/useActiveSuggestions'
 import { useDirectorySuggestions } from '@/hooks/useDirectorySuggestions'
+import { useFavoriteLists } from '@/hooks/useFavoriteLists'
 import { useRecentPaths } from '@/hooks/useRecentPaths'
+import { useSessionListFilter } from '@/hooks/useSessionListFilter'
 import type { AgentType, SessionType } from './types'
 import type { Credential } from '@/types/api'
 import { ActionButtons } from './ActionButtons'
 import { AgentSelector } from './AgentSelector'
 import { DirectorySection } from './DirectorySection'
+import { FavoriteListSelector } from './FavoriteListSelector'
 import { MachineSelector } from './MachineSelector'
 import { ModelSelector } from './ModelSelector'
 import { ProviderSelector, compatibleCredentials } from './ProviderSelector'
@@ -55,6 +59,11 @@ export function NewSession(props: {
         queryKey: queryKeys.preferences,
         queryFn: () => props.api.getPreferences()
     })
+
+    const { lists: favoriteLists } = useFavoriteLists(props.api)
+    const listFilter = useSessionListFilter(favoriteLists)
+    const [pickedLists, setPickedLists] = useState<string[] | null>(null)
+    const selectedLists = pickedLists ?? [listFilter === 'all' ? DEFAULT_FAVORITE_LIST_ID : listFilter]
 
     const [machineId, setMachineId] = useState<string | null>(null)
     const [directory, setDirectory] = useState('')
@@ -317,13 +326,12 @@ export function NewSession(props: {
                 haptic.notification('success')
                 setLastUsedMachineId(machineId)
                 addRecentPath(machineId, trimmedDirectory)
-                // Persist system prompt settings if configured
-                if (systemPrompt || !useGlobalPrompt) {
-                    void props.api.updateSessionUiState(result.sessionId, {
-                        systemPrompt: systemPrompt || undefined,
-                        useGlobalPrompt,
-                    })
-                }
+                void props.api.updateSessionUiState(result.sessionId, {
+                    lists: selectedLists.filter((id) => id !== 'favorites'),
+                    favorite: selectedLists.includes('favorites'),
+                    systemPrompt: systemPrompt || undefined,
+                    useGlobalPrompt,
+                })
                 props.onSuccess(result.sessionId)
                 return
             }
@@ -374,6 +382,12 @@ export function NewSession(props: {
                 isDisabled={isFormDisabled}
                 onSessionTypeChange={setSessionType}
                 onWorktreeNameChange={setWorktreeName}
+            />
+            <FavoriteListSelector
+                lists={favoriteLists}
+                selected={selectedLists}
+                isDisabled={isFormDisabled}
+                onChange={setPickedLists}
             />
             <AgentSelector
                 agent={agent}
