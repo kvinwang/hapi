@@ -653,15 +653,16 @@ export class SessionCache {
             }
         }
 
-        // Copy prompt-related uiState from source session
         const sourceUiState = this.store.sessions.getSessionUiState(sourceSessionId, namespace)
         if (sourceUiState && typeof sourceUiState === 'object') {
             const src = sourceUiState as Record<string, unknown>
-            const promptState: Record<string, unknown> = {}
-            if (typeof src.systemPrompt === 'string' && src.systemPrompt) promptState.systemPrompt = src.systemPrompt
-            if (typeof src.useGlobalPrompt === 'boolean') promptState.useGlobalPrompt = src.useGlobalPrompt
-            if (Object.keys(promptState).length > 0) {
-                this.store.sessions.updateSessionUiState(stored.id, namespace, promptState)
+            const inherited: Record<string, unknown> = {}
+            if (typeof src.systemPrompt === 'string' && src.systemPrompt) inherited.systemPrompt = src.systemPrompt
+            if (typeof src.useGlobalPrompt === 'boolean') inherited.useGlobalPrompt = src.useGlobalPrompt
+            if (src.favorite === true) inherited.favorite = true
+            if (Array.isArray(src.lists) && src.lists.length > 0) inherited.lists = src.lists
+            if (Object.keys(inherited).length > 0) {
+                this.store.sessions.updateSessionUiState(stored.id, namespace, inherited)
             }
         }
 

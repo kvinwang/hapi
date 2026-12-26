@@ -25,6 +25,18 @@ describe('SessionCache', () => {
         expect(cache.getSession(childFork.sessionId)?.parentSessionId).toBe(root.id)
     })
 
+    it('inherits default and custom favorite lists without copying pinned or read state', () => {
+        const store = new Store(':memory:')
+        const publisher = new EventPublisher(new SSEManager(0, new VisibilityTracker()), () => 'default')
+        const cache = new SessionCache(store, publisher)
+        const source = cache.createSession('source', { path: '/tmp', host: 'host', flavor: 'claude' }, 'default')
+        const favorites = { favorite: true, lists: ['work', 'review'] }
+        store.sessions.updateSessionUiState(source.id, 'default', { ...favorites, pinned: true, readSeq: 5 })
+
+        const fork = cache.forkSession(source.id, 0, 'default')
+        expect(store.sessions.getSessionUiState(fork.sessionId, 'default')).toEqual(favorites)
+    })
+
     it('forks with the agent and private transcript that drove the selected message range', () => {
         const store = new Store(':memory:')
         const publisher = new EventPublisher(new SSEManager(0, new VisibilityTracker()), () => 'default')
