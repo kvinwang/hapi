@@ -152,6 +152,10 @@ export function HappyAssistantMessage() {
         const custom = message.metadata.custom as Partial<HappyChatMessageMetadata> | undefined
         return custom?.agentModel
     })
+    const modelWarning = useAssistantState(({ message }) => {
+        const custom = message.metadata.custom as Partial<HappyChatMessageMetadata> | undefined
+        return custom?.modelWarning
+    })
     const driverSeq = seq ?? effectiveForkSeq
     const segmentFlavor = typeof driverSeq === 'number'
         ? ctx.metadata?.agentDriverSegments?.find(segment => driverSeq >= segment.fromSeq && driverSeq <= segment.toSeq)?.flavor
@@ -194,6 +198,11 @@ export function HappyAssistantMessage() {
     return (
         <MessagePrimitive.Root data-happy-message-id={messageId} className={rootClass} {...tapReveal}>
             <MessagePrimitive.Content components={MESSAGE_PART_COMPONENTS} />
+            {modelWarning && messageAgentModel ? (
+                <div className="mt-1 text-xs break-words text-amber-700 dark:text-amber-400">
+                    ⚠ {t(modelWarning.kind === 'mismatch' ? 'message.modelMismatch' : 'message.modelDowngrade')}: {modelWarning.from} → {messageAgentModel}
+                </div>
+            ) : null}
             {!toolOnly ? (
                 <div className="flex items-center gap-1 mt-1 text-[10px] text-[var(--app-hint)] touch:hidden touch:group-data-[revealed]/msg:flex">
                     {text ? (

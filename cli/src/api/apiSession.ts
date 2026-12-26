@@ -431,7 +431,7 @@ export class ApiSessionClient extends EventEmitter {
     }
 
     /** `sid` targets another session of this namespace, e.g. a subagent's child session. */
-    sendClaudeSessionMessage(body: RawJSONLines, sid: string = this.sessionId): void {
+    sendClaudeSessionMessage(body: RawJSONLines, sid: string = this.sessionId, requestedModel?: string): void {
         let content: MessageContent
 
         if (isExternalUserMessage(body)) {
@@ -453,6 +453,7 @@ export class ApiSessionClient extends EventEmitter {
                     data: body
                 },
                 meta: {
+                    ...(requestedModel ? { requestedModel } : {}),
                     sentFrom: 'cli'
                 }
             }

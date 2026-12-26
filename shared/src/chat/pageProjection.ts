@@ -256,6 +256,7 @@ export function projectPageMessage(
         if (typeof content.meta.senderSessionId === 'string') projected.senderSessionId = content.meta.senderSessionId
         if (typeof content.meta.sentFrom === 'string') projected.sentFrom = content.meta.sentFrom
         if (typeof content.meta.agentFlavor === 'string') projected.agentFlavor = content.meta.agentFlavor
+        if (typeof content.meta.requestedModel === 'string') projected.requestedModel = content.meta.requestedModel
         if (typeof content.meta.agentModel === 'string') projected.agentModel = content.meta.agentModel
         return Object.keys(projected).length > 0 ? projected : undefined
     })()

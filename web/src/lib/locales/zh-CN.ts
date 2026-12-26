@@ -614,6 +614,8 @@ export default {
   'usage.inputTokens': '输入 token',
   'usage.nonCachedInputTokens': '非缓存输入',
   'usage.outputTokens': '输出 token',
+  'message.modelMismatch': '模型不符（预期 → 实际）',
+  'message.modelDowngrade': '疑似模型降级',
   'usage.model': '模型',
   'usage.weekly': '周用量',
   'usage.fiveHour': '5 小时窗口',

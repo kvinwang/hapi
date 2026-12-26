@@ -202,6 +202,7 @@ export type UserTextBlock = {
 
 export type AgentTextBlock = {
     kind: 'agent-text'
+    modelWarning?: { kind: 'mismatch' | 'downgrade'; from: string }
     id: string
     localId: string | null
     createdAt: number

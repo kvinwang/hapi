@@ -104,10 +104,14 @@ export function registerSessionHandlers(socket: CliSocketWithData, deps: Session
         const model = isObject(session.metadata) && typeof session.metadata.resolvedModel === 'string'
             ? session.metadata.resolvedModel
             : undefined
+        const requestedModel = isObject(session.metadata) && typeof session.metadata.modelMode === 'string'
+            ? session.metadata.modelMode
+            : undefined
         const content = flavor && isObject(parsedContent) && typeof parsedContent.role === 'string'
             ? {
                 ...parsedContent,
                 meta: {
+                    ...(requestedModel ? { requestedModel } : {}),
                     ...(isObject(parsedContent.meta) ? parsedContent.meta : {}),
                     agentFlavor: flavor,
                     ...(model ? { agentModel: model } : {})

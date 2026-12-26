@@ -3,7 +3,7 @@ import type { AppendMessage, AttachmentAdapter, ThreadMessageLike } from '@assis
 import { useExternalMessageConverter, useExternalStoreRuntime } from '@assistant-ui/react'
 import { safeStringify } from '@hapi/protocol'
 import { renderEventLabel } from '@/chat/presentation'
-import type { ChatBlock, CliOutputBlock } from '@hapi/protocol/chat'
+import type { AgentTextBlock, ChatBlock, CliOutputBlock } from '@hapi/protocol/chat'
 import type { AgentEvent, ToolCallBlock } from '@hapi/protocol/chat'
 import type { ToolGroupBlock, VisibleChatBlock } from '@/chat/toolGroups'
 import type { AttachmentMetadata, MessageStatus as HappyMessageStatus, Session } from '@/types/api'
@@ -22,6 +22,7 @@ export type HappyChatMessageMetadata = {
     sentFrom?: string
     agentFlavor?: string
     agentModel?: string
+    modelWarning?: AgentTextBlock['modelWarning']
 }
 
 function getMetaSenderSessionId(meta: unknown): string | undefined {
@@ -93,7 +94,8 @@ export function toThreadMessageLike(block: VisibleChatBlock): ThreadMessageLike 
                     kind: 'assistant',
                     seq: block.seq ?? null,
                     agentFlavor: getMetaAgentFlavor(block.meta) ?? inferAgentFlavorFromModel(block.model),
-                    agentModel: getMetaAgentModel(block.meta) ?? block.model
+                    agentModel: block.model ?? getMetaAgentModel(block.meta),
+                    modelWarning: block.modelWarning
                 } satisfies HappyChatMessageMetadata
             }
         }

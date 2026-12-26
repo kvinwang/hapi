@@ -614,6 +614,8 @@ export default {
   'usage.inputTokens': 'Input tokens',
   'usage.nonCachedInputTokens': 'Non-cached input',
   'usage.outputTokens': 'Output tokens',
+  'message.modelMismatch': 'Model mismatch (expected → actual)',
+  'message.modelDowngrade': 'Possible model downgrade',
   'usage.model': 'Model',
   'usage.weekly': 'Weekly',
   'usage.fiveHour': '5-hour window',

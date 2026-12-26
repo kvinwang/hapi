@@ -225,8 +225,9 @@ class ClaudeRemoteLauncher extends RemoteLauncherBase {
         const permissionHandler = new PermissionHandler(session);
         this.permissionHandler = permissionHandler;
 
+        let requestedModel: string | undefined;
         const messageQueue = new OutgoingMessageQueue(
-            (logMessage) => session.client.sendClaudeSessionMessage(logMessage)
+            (logMessage) => session.client.sendClaudeSessionMessage(logMessage, undefined, requestedModel)
         );
         const remoteLauncherStartedAt = Date.now();
         let lastReadySentAt: number | null = null;
@@ -557,6 +558,7 @@ class ClaudeRemoteLauncher extends RemoteLauncherBase {
                     // idle revive can trigger a query restart when its model differs.
                     // Previously modeHash started null, so that first message was always
                     // accepted by the old-model query and only later switches worked.
+                    requestedModel = initialMode.model ?? 'default';
                     modeHash = session.queue.modeHasher(initialMode);
                     await claudeRemote({
                         sessionId: session.sessionId,
