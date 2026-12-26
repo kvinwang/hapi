@@ -1,3 +1,4 @@
+import { compactAgentState } from './compactAgentState'
 import { EventEmitter } from 'node:events'
 import { retrySocketAuthentication } from './socketReconnect'
 import { randomUUID } from 'node:crypto'
@@ -690,7 +691,7 @@ export class ApiSessionClient extends EventEmitter {
         this.agentStateLock.inLock(async () => {
             await backoff(async () => {
                 const current = this.agentState ?? ({} as AgentState)
-                const updated = handler(current)
+                const updated = compactAgentState(handler(current))
 
                 const answer = await this.socket.emitWithAck('update-state', {
                     sid: this.sessionId,
