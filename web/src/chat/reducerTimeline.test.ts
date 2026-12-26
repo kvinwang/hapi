@@ -41,3 +41,20 @@ describe('reduceTimeline', () => {
         expect(blocks[0].kind).toBe('user-text')
     })
 })
+
+it('keeps mismatched replies highlighted until recovery even when session metadata catches up', () => {
+    const reply = (model: string, agentModel: string): TracedMessage => ({
+        id: model, localId: null, createdAt: 1, role: 'agent', isSidechain: false,
+        model, meta: { agentModel },
+        content: [{ type: 'text', text: 'Reply', uuid: model, parentUUID: null }]
+    })
+    const { blocks } = reduceTimeline([
+        reply('model-b', 'model-a'),
+        makeUserMessage('Continue'),
+        reply('model-b', 'model-b'),
+        reply('model-a', 'model-a')
+    ], makeContext())
+    const warning = { kind: 'mismatch', from: 'model-a' }
+    expect(blocks.filter(b => b.kind === 'agent-text').map(b => b.modelWarning))
+        .toEqual([warning, warning, undefined])
+})

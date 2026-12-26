@@ -1,3 +1,4 @@
+import type { AgentTextBlock } from '@hapi/protocol/chat'
 import { isObject } from '@hapi/protocol'
 
 const tiers = ['haiku', 'sonnet', 'opus']
@@ -21,8 +22,12 @@ function normalize(model: string) {
     return model.trim().toLowerCase().replace(/\[1m\]$/, '').replace(/-\d{8}$/, '')
 }
 
-export function getModelWarning(actual: string, meta: unknown, previous?: string) {
-    if (actual.startsWith('<')) return
+export function getModelWarning(
+    actual: string,
+    meta: unknown,
+    previous?: string,
+    continuing?: AgentTextBlock['modelWarning']
+) {
     const requested = isObject(meta) && typeof meta.requestedModel === 'string' ? meta.requestedModel : undefined
     const resolved = isObject(meta) && typeof meta.agentModel === 'string' ? meta.agentModel : undefined
     const explicit = requested && !['auto', 'default'].includes(requested) ? requested : undefined
@@ -36,6 +41,7 @@ export function getModelWarning(actual: string, meta: unknown, previous?: string
         }
         if (explicit && !alias) return
     }
+    if (continuing) return continuing
     if (previous && isModelDowngrade(previous, actual)) {
         return { kind: 'downgrade', from: previous } as const
     }

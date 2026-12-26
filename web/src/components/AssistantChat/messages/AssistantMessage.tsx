@@ -125,10 +125,6 @@ export function HappyAssistantMessage() {
         ? () => ctx.onForkFullHistory!(ctx.maxBlockSeq!)
         : undefined
 
-    const rootClass = toolOnly
-        ? 'py-1 min-w-0 max-w-full overflow-x-hidden'
-        : 'group/msg px-1 min-w-0 max-w-full overflow-x-hidden'
-
     const contextSummaryText = useAssistantState(({ message }) => {
         if (message.role !== 'assistant') return null
         if (message.content.length !== 1) return null
@@ -156,6 +152,11 @@ export function HappyAssistantMessage() {
         const custom = message.metadata.custom as Partial<HappyChatMessageMetadata> | undefined
         return custom?.modelWarning
     })
+    const rootClass = toolOnly
+        ? 'py-1'
+        : modelWarning
+            ? 'group/msg rounded-md border-l-4 border-amber-500 bg-amber-500/15 px-3 py-2'
+            : 'group/msg px-1'
     const driverSeq = seq ?? effectiveForkSeq
     const segmentFlavor = typeof driverSeq === 'number'
         ? ctx.metadata?.agentDriverSegments?.find(segment => driverSeq >= segment.fromSeq && driverSeq <= segment.toSeq)?.flavor
@@ -196,10 +197,10 @@ export function HappyAssistantMessage() {
     }
 
     return (
-        <MessagePrimitive.Root data-happy-message-id={messageId} className={rootClass} {...tapReveal}>
+        <MessagePrimitive.Root data-happy-message-id={messageId} className={`min-w-0 max-w-full overflow-x-hidden ${rootClass}`} {...tapReveal}>
             <MessagePrimitive.Content components={MESSAGE_PART_COMPONENTS} />
             {modelWarning && messageAgentModel ? (
-                <div className="mt-1 text-xs break-words text-amber-700 dark:text-amber-400">
+                <div className="mt-1 text-xs font-medium break-words text-amber-800 dark:text-amber-300">
                     ⚠ {t(modelWarning.kind === 'mismatch' ? 'message.modelMismatch' : 'message.modelDowngrade')}: {modelWarning.from} → {messageAgentModel}
                 </div>
             ) : null}

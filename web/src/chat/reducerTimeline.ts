@@ -1,5 +1,5 @@
 import { getModelWarning } from '@/chat/modelDowngrade'
-import type { ChatBlock, ToolCallBlock, ToolPermission } from '@hapi/protocol/chat'
+import type { AgentTextBlock, ChatBlock, ToolCallBlock, ToolPermission } from '@hapi/protocol/chat'
 import type { TracedMessage } from '@/chat/tracer'
 import { createCliOutputBlock, isCliOutputText, mergeCliOutputBlocks } from '@/chat/reducerCliOutput'
 import { parseMessageAsEvent } from '@/chat/reducerEvents'
@@ -54,7 +54,9 @@ export function reduceTimeline(
     const blocks: ChatBlock[] = []
     const toolBlocksById = new Map<string, ToolCallBlock>()
     let hasReadyEvent = false
-    let previousModel: string | undefined
+    let baselineModel: string | undefined
+    let lastModel: string | undefined
+    let modelWarning: AgentTextBlock['modelWarning']
 
     for (const msg of messages) {
         if (msg.role === 'event') {
@@ -112,8 +114,12 @@ export function reduceTimeline(
         }
 
         if (msg.role === 'agent') {
-            const modelWarning = msg.model ? getModelWarning(msg.model, msg.meta, previousModel) : undefined
-            if (msg.model && !modelWarning && !msg.model.startsWith('<')) previousModel = msg.model
+            if (msg.model && !msg.model.startsWith('<')) {
+                const continuing = msg.model === lastModel ? modelWarning : undefined
+                modelWarning = getModelWarning(msg.model, msg.meta, baselineModel, continuing)
+                if (!modelWarning) baselineModel = msg.model
+                lastModel = msg.model
+            }
 
             // When the message contains a Task tool_use, Claude often writes the
             // prompt as a text block before the tool_use block.  We only want to

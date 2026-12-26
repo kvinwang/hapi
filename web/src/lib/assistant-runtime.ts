@@ -94,7 +94,7 @@ export function toThreadMessageLike(block: VisibleChatBlock): ThreadMessageLike 
                     kind: 'assistant',
                     seq: block.seq ?? null,
                     agentFlavor: getMetaAgentFlavor(block.meta) ?? inferAgentFlavorFromModel(block.model),
-                    agentModel: block.model ?? getMetaAgentModel(block.meta),
+                    agentModel: block.model ?? (block.modelWarning ? undefined : getMetaAgentModel(block.meta)),
                     modelWarning: block.modelWarning
                 } satisfies HappyChatMessageMetadata
             }
