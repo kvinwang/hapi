@@ -17,7 +17,7 @@ const inboxQuery = z.object({
 
 export function createThreadRoutes(getEngine: () => SyncEngine | null, cli = false): Hono<ThreadEnv> {
     const app = new Hono<ThreadEnv>()
-    app.use('*', async (c, next) => {
+    app.use('/threads/*', async (c, next) => {
         if (!hasPermission(c.get('permissions'), c.req.method === 'GET' ? 'sessions:read' : 'sessions:write')) return c.json({ error: 'Insufficient permissions' }, 403)
         if (!getEngine()) return c.json({ error: 'Not ready' }, 503)
         return await next()

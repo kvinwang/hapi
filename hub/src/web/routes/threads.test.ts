@@ -29,6 +29,18 @@ function setup(cli: boolean) {
 }
 
 describe('thread HTTP API', () => {
+    it('leaves sibling routes to their own permission checks', async () => {
+        const app = new Hono<{ Variables: { namespace: string; permissions: Permission[] } }>()
+        app.use('*', async (c, next) => { c.set('permissions', []); await next() })
+        app.route('/', createThreadRoutes(() => null))
+        app.all('/machines', c => c.json({ ok: true }))
+        for (const method of ['GET', 'POST']) {
+            expect((await app.request('/machines', { method })).status).toBe(200)
+            expect((await app.request('/threads', { method })).status).toBe(403)
+            expect((await app.request('/threads/inbox', { method })).status).toBe(403)
+        }
+    })
+
     it('restores an archived thread without losing state or replaying canceled notifications', async () => {
         const { call, session, store, engine } = setup(false)
         const thread = store.threads.create('default', 'Restore me', '', { kind: 'session', sessionId: session.id })
