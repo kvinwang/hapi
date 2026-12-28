@@ -37,6 +37,13 @@ describe('ClaudeBackgroundTasks', () => {
         expect(tasks()?.bg1.status).toBe('failed')
     })
 
+    it('truncates long task texts so metadata stays below the socket limit', () => {
+        const { tracker, start, tasks } = setup()
+        start()
+        tracker.observe({ type: 'system', subtype: 'task_notification', task_id: 'bg1', status: 'completed', summary: 'x'.repeat(20_000) })
+        expect(tasks()?.bg1.summary).toHaveLength(500)
+    })
+
     it('marks tasks unknown after process loss instead of claiming they stopped', () => {
         const { tracker, start, tasks } = setup()
         start()

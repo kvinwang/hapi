@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises'
+import { BackgroundTaskSchema } from '@hapi/protocol/schemas'
 import type { BackgroundTask } from '@hapi/protocol/types'
 import type { ApiSessionClient } from '@/api/apiSession'
 import type { SDKMessage } from '@/claude/sdk'
@@ -16,7 +17,7 @@ export class ClaudeBackgroundTasks {
     private patch(id: string, patch: Partial<BackgroundTask>): void {
         this.client.updateMetadata(metadata => {
             const previous = metadata.backgroundTasks?.[id]
-            const task: BackgroundTask = { id, description: id, startedAt: Date.now(), status: 'running', ...previous, ...patch }
+            const task = BackgroundTaskSchema.parse({ id, description: id, startedAt: Date.now(), status: 'running', ...previous, ...patch })
             const tasks = { ...metadata.backgroundTasks, [id]: task }
             const finished = Object.values(tasks).filter(entry => entry.status !== 'running').sort((a, b) => b.startedAt - a.startedAt)
             for (const entry of finished.slice(100)) delete tasks[entry.id]

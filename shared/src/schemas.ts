@@ -122,17 +122,20 @@ export const SubagentEntrySchema = z.object({
 })
 export type SubagentEntry = z.infer<typeof SubagentEntrySchema>
 
+// 100 finished tasks with three texts each must fit in one 1,000,000-byte Socket.IO metadata update.
+const BackgroundTaskTextSchema = z.string().transform((text) => text.slice(0, 500))
+
 export const BackgroundTaskSchema = z.object({
     id: z.string(),
     toolUseId: z.string().optional(),
     parentToolUseId: z.string().optional(),
-    description: z.string(),
-    command: z.string().optional(),
+    description: BackgroundTaskTextSchema,
+    command: BackgroundTaskTextSchema.optional(),
     status: z.enum(['running', 'completed', 'failed', 'stopped', 'unknown']),
     startedAt: z.number(),
     finishedAt: z.number().optional(),
     outputFile: z.string().optional(),
-    summary: z.string().optional()
+    summary: BackgroundTaskTextSchema.optional()
 })
 export type BackgroundTask = z.infer<typeof BackgroundTaskSchema>
 
